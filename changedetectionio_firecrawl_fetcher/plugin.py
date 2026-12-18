@@ -131,8 +131,8 @@ def fallback_codes():
 
 def use_product_data():
     """The switch on the Firecrawl page: ask Firecrawl for its product data too, and use its price and stock for a
-    restock watch whose page says neither itself. Off until switched on."""
-    return bool(settings.load(datastore.datastore_path if datastore else None).get('use_product_data'))
+    restock watch whose page says neither itself. On until switched off."""
+    return bool(settings.load(datastore.datastore_path if datastore else None).get('use_product_data', True))
 
 
 @hookimpl

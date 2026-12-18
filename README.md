@@ -118,9 +118,9 @@ not monitors. A monitor is moved to Firecrawl with changedetection.io's own `upd
 
 ### Use Firecrawl's price when the page has none
 
-A second switch on the Firecrawl page, off by default, for restock and price watches. changedetection.io reads a
+A second switch on the Firecrawl page, on by default, for restock and price watches. changedetection.io reads a
 product's price from the data a shop puts in its page for search engines. Some shops, Amazon among them, put none
-there, so the watch gets no price. With the switch on, Firecrawl is also asked for its own reading of the product
+there, so the watch gets no price. With it on, Firecrawl is also asked for its own reading of the product
 (price, currency, in stock) in the same check, at no extra credit, and that is used when the page itself gave nothing.
 
 What the page says itself always comes first. Firecrawl's reading can be wrong, most of all on a page that shows no

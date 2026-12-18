@@ -59,14 +59,14 @@ services:
             <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
             <span>
                 <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }}</strong>
-                <small>When any watch is refused by a site, that check is tried again through Firecrawl. If Firecrawl gets the page, the watch's fetch method is set to Firecrawl, so its next checks go straight there. The watches it switched are listed below, each with an undo. Off: only the watches that have Firecrawl as their fetch method use it.</small>
+                <small>A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list below.</small>
             </span>
         </label>
         <label>
             <input type="checkbox" name="use_product_data" value="y" {{ 'checked' if use_product_data }}>
             <span>
                 <strong>Use Firecrawl's price when the page has none</strong>
-                <small>For restock and price watches. Some shops, Amazon among them, do not put the price in the page's product data, so no price is found. With this on, Firecrawl's own reading of the price and stock is used for those pages, in the same check at no extra cost. It is only used when nothing was found in the page itself, and it can be wrong: compare it with the page for a new watch.</small>
+                <small>For restock and price watches on shops such as Amazon. No extra cost. It can be wrong, compare it with the page.</small>
             </span>
         </label>
         </div>

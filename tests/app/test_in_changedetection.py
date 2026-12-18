@@ -307,7 +307,9 @@ def test_a_restock_watch_gets_firecrawls_price_when_the_page_has_none(client, fi
     watch = add_watch(client)
     watch['processor'] = 'restock_diff'
 
-    # Off until switched on: not asked for, not used
+    # Switched off: not asked for, not used
+    assert plugin.use_product_data() is True, "on until switched off"
+    client.post(url_for('firecrawl_fetcher.save_settings'), data={}, follow_redirects=True)
     check(client, watch)
     assert 'product' not in firecrawl.requests[-1]['json']['formats']
     assert not (watch.get('restock') or {}).get('price')
