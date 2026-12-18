@@ -55,7 +55,7 @@ that stays so whatever is behind it.
 
 | API | Page HTML | Screenshot | Visual Selector |
 |---|---|---|---|
-| [Firecrawl](https://www.firecrawl.dev) | yes | yes, full page | yes |
+| [Firecrawl](https://firecrawl.link/leigh) | yes | yes, full page | yes |
 
 **Visual Selector** means: the API can run a script of ours in the page and give back what it returned.
 changedetection.io's Visual Selector, and its restock and price detection, need that: a script in the page reports

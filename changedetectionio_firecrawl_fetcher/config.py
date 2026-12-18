@@ -3,9 +3,9 @@ import os
 
 DEFAULT_API_URL = 'https://api.firecrawl.dev'
 FIRECRAWL_SITE = 'https://www.firecrawl.dev'
-# Where "Get a Firecrawl key" and "Get more checks" send somebody who uses Firecrawl directly. Put the project's
-# referral link here (https://www.firecrawl.dev/affiliates): the pages then say that it is one.
-SIGNUP_URL = FIRECRAWL_SITE
+# Where "Get a Firecrawl key" and "Get more checks" send somebody who uses Firecrawl directly: the project's link in
+# Firecrawl's affiliate programme (https://www.firecrawl.dev/affiliates). The page says that it is one.
+SIGNUP_URL = 'https://firecrawl.link/leigh'
 
 # name, what it is for, required. Shown on the overview page when the key is missing
 ENV_VARS = (
@@ -26,6 +26,16 @@ def api_key():
 
 def api_url():
     return (os.getenv('FIRECRAWL_API_URL') or DEFAULT_API_URL).strip().rstrip('/')
+
+
+def is_default_api():
+    return api_url() == DEFAULT_API_URL
+
+
+def signup_url():
+    """Not through a gateway or a self-hosted Firecrawl: there a key from firecrawl.dev is of no use, and whoever runs
+    it says where more checks come from."""
+    return SIGNUP_URL if is_default_api() else FIRECRAWL_SITE
 
 
 def is_configured():

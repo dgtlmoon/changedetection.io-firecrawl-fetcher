@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://www.firecrawl.dev">
+  <a href="https://firecrawl.link/leigh">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/firecrawl-light-wordmark.svg">
       <img src="https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/firecrawl-wordmark.svg" alt="Firecrawl" height="56">
@@ -11,7 +11,7 @@
 
 <p align="center">
   Monitor the pages that block every other browser.<br>
-  A fetch method for <a href="https://changedetection.io">changedetection.io</a> that gets the page through <a href="https://www.firecrawl.dev">Firecrawl</a>.
+  A fetch method for <a href="https://changedetection.io">changedetection.io</a> that gets the page through <a href="https://firecrawl.link/leigh">Firecrawl</a>.
 </p>
 
 <p align="center">
@@ -20,12 +20,12 @@
   <img src="https://img.shields.io/badge/licence-Apache--2.0-262626" alt="Apache-2.0">
 </p>
 
-![The Firecrawl page in changedetection.io: checks left, checks per day and which watches used them](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/overview.webp)
+[![The Firecrawl page in changedetection.io: checks left, checks per day and which watches used them](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/overview.webp)](https://firecrawl.link/leigh)
 
 ## What it does
 
 Some sites answer a monitor with "403 Access denied", a captcha or an empty page, whatever browser or proxy you give it.
-[Firecrawl](https://www.firecrawl.dev) runs browsers that get past most of that. This plugin adds it to
+[Firecrawl](https://firecrawl.link/leigh) runs browsers that get past most of that. This plugin adds it to
 [changedetection.io](https://changedetection.io) as one more fetch method, next to the built-in ones:
 
 - **Pick it per watch**, only for the pages that need it. Everything else about the watch stays as it is: filters,
@@ -42,7 +42,7 @@ Some sites answer a monitor with "403 Access denied", a captcha or an empty page
 
 When a watch is refused with a 403 or 429, its row in the watch list offers Firecrawl right there:
 
-![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)
+[![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)](https://firecrawl.link/leigh)
 
 The link opens that watch's **Request** tab with the fetch method pointed out, where Firecrawl is one of the choices,
 with its flame, next to the built-in ones. Choose it and save, as with any other fetch method.
@@ -50,7 +50,7 @@ with its flame, next to the built-in ones. Choose it and save, as with any other
 ## Install
 
 You need [changedetection.io](https://github.com/dgtlmoon/changedetection.io) 0.71.4 or newer and a Firecrawl API key
-([get one here](https://www.firecrawl.dev), there is a free plan).
+([get one here](https://firecrawl.link/leigh), there is a free plan).
 
 With Docker, in your `docker-compose.yml`:
 
@@ -149,7 +149,7 @@ directory is a small server (Flask, MySQL) that sits between them and Firecrawl:
   and there is a limit on fetches at the same time, per install and in all.
 - **It keeps a ledger**: what each install was given and what it spent.
 
-![The gateway's dashboard: credits this month, credits per day, and each client's checks](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/gateway.webp)
+[![The gateway's dashboard: credits this month, credits per day, and each client's checks](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/gateway.webp)](https://firecrawl.link/leigh)
 
 Setting up an install to use it, and the dashboard, are also in [`gateway-proxy-server/README.md`](gateway-proxy-server/README.md),
 with which fetching APIs it can sit in front of and what its ledger is built to survive.
@@ -259,5 +259,8 @@ Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Firecrawl and its logo belong to their owner and are used here to say what this plugin connects to. This project is
 not made or endorsed by Firecrawl. changedetection.io, its name and logo are not covered by the code's licence either.
+
+The links to Firecrawl on this page are referral links: signing up through them supports changedetection.io, at no
+cost to you.
 
 Made for [changedetection.io](https://changedetection.io), web page change detection and monitoring.

@@ -58,6 +58,13 @@ def test_without_a_key_the_overview_says_what_to_set(client, live_server, firecr
     assert 'id="fc-setup"' in html
     assert '<code>FIRECRAWL_API_KEY</code><span class="fc-tag">needed</span>' in html
     assert 'FIRECRAWL_FALLBACK_STATUS_CODES' in html
+    # Pointed at something other than Firecrawl itself (here the fake, otherwise a gateway): no referral link
+    assert 'firecrawl.link' not in html and 'referral links' not in html
+    # Straight to Firecrawl: "Get a Firecrawl key" is the project's referral link, and the page says so
+    firecrawl_env.delenv('FIRECRAWL_API_URL', raising=False)
+    direct = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+    assert 'href="https://firecrawl.link/leigh" target="_blank" rel="noopener">Get a Firecrawl key</a>' in direct
+    assert 'The links to Firecrawl are referral links' in direct
     # And the sidebar says so on every page
     sidebar = client.get(url_for('watchlist.index')).get_data(as_text=True)
     assert 'title="Firecrawl - not set up yet"' in sidebar and '<span class="action-badge">set up</span>' in sidebar
