@@ -20,7 +20,7 @@ setup(
     # changedetection.io itself is not listed, this is installed into it. requests, Flask and loguru come with it
     install_requires=[],
     entry_points={'changedetectionio': ['firecrawl_fetcher = changedetectionio_firecrawl_fetcher.plugin']},
-    python_requires='>=3.10',
+    python_requires='>=3.12',
     keywords='firecrawl, changedetection, website monitoring, bot protection, 403 access denied, web scraping, anti-bot, '
              'price monitoring, restock alerts',
     classifiers=[
