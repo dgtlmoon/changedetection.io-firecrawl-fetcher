@@ -41,6 +41,7 @@ these services change, check before building.
 | [ZenRows](https://docs.zenrows.com/fetch/api-reference) | yes | yes | to verify: `js_instructions` runs scripts, whether their return values come back is not clear from the reference | |
 | [Scrapfly](https://scrapfly.io/docs/scrape-api/screenshot) | yes | yes | to verify | |
 | [Zyte API](https://docs.zyte.com/zyte-api/usage/browser.html) | yes (`browserHtml`) | yes | to verify | |
+| [Apify](https://docs.apify.com/api/v2/actor-run-sync-get-dataset-items-post) | yes | to verify | to verify: its stock scraper Actors run a "page function" in the page | One request can run an Actor and return its result (it has to finish in 300 seconds), no Actor of our own is needed. Each call starts a container, so it is slower, and it is billed by compute time, not per page |
 | ScraperAPI, Oxylabs Web Unblocker, Decodo, Crawlbase, Scrapingdog, ScrapingAnt | yes | varies | to verify | Not looked at yet |
 | Browserless and other hosted Chrome (CDP) | yes | yes | yes, it is a real browser | A browser to drive, not a one-call API: changedetection.io can already connect to these itself |
 | A self-hosted [Firecrawl](https://github.com/firecrawl/firecrawl) | yes | yes | yes | Works today: it is the same API, set `FIRECRAWL_API_URL` |
@@ -63,7 +64,7 @@ against real MySQL in CI.
 | A grant is given twice: two requests at month start, a payment notification delivered twice, a retry after a timeout | Each grant has a reference that is unique per client, enforced by the database. The second one changes nothing and says so |
 | A stored balance drifts away from the rows it was made from | No balance is stored. It is added up from grants and usages every time |
 | Rows are edited to fix a mistake and the history is gone | Grants and usages are only ever added |
-| Checks that roll over for ever become a debt you cannot honour | Every grant has an end date. Paid ones last 2 months by default, free ones 1 |
+| Checks that roll over for ever become a debt you cannot honour | Every grant has an end date. Paid ones last 2 months by default. Free ones are use it or lose it: gone at the end of their month, they never add up |
 | Expiring checks are lost because newer ones were spent first | What runs out first is spent first |
 | Month boundaries: time zones, December to January, a request that starts before midnight and ends after | Everything is UTC, a grant ends at the first second of a month, and a check is taken from the grants of the moment it is written down |
 | A customer upgrades and is given checks for months they did not pay for | Monthly checks are only given from the moment the plan started, was raised from 0, or was turned on again |
@@ -71,7 +72,7 @@ against real MySQL in CI.
 | A plan raised twice by a double click gives the difference twice | The raise has a reference too. Lowering takes nothing back, it applies from the next month |
 | The upstream API reports a cost of 0, a negative number, a fraction or nothing | Never below 0, fractions are rounded up, nothing or nonsense counts as 1 |
 | A page costs more than is left | It is written down in full, the part no grant covers has no grant, and the next request gets a 402 |
-| The upstream fails and the customer is charged anyway | Only a successful answer is written down, with what the upstream says it charged |
+| The upstream fails and the customer is charged anyway | Only a successful answer is written down, with what the upstream says it charged. Every failure goes to the fetch error log with who, what, how long and the upstream's answer |
 | The gateway itself runs out of upstream credits and tells customers that they did | Upstream 401, 402 and 403 become a 502 for the install, never a 402 |
 | A top-up is sent for a misspelt name and silently goes to nobody | Refused with a 404 |
 | Amounts that do not fit the column | Refused above 100,000,000 |
@@ -83,5 +84,7 @@ against real MySQL in CI.
 - **Nothing can be taken back yet.** There is no way to cancel a grant after a refund or chargeback, other than
   turning the client off.
 - **A timeout can cost you a credit.** If the upstream fetched the page and charged for it but the answer never
-  arrived, the install is not charged. Compare `/admin/stats` with the upstream's own usage now and then.
+  arrived, the install is not charged. Every such fetch is written to the fetch error log
+  (`firecrawl_gateway_fetch_error_log`, kept 90 days) and marked "maybe charged". The dashboard counts them, and
+  `GET /admin/fetch-errors?maybe_charged=1` lists them to hold against the upstream's own usage.
 - **The free checks are per signed key.** Whoever can make keys can make free checks.

@@ -117,6 +117,27 @@ def test_out_of_checks(client, firecrawl):
     assert plugin.sidebar_svg('out').count('<circle') == 1 and '<circle' not in plugin.sidebar_svg('ok')
 
 
+def test_the_error_is_on_the_watch_also_when_firecrawl_came_from_the_system_default(client, firecrawl):
+    """The watch itself says "system default": Firecrawl is only decided when the check runs."""
+    datastore = client.application.config['DATASTORE']
+    was = datastore.data['settings']['application'].get('fetch_backend')
+    datastore.data['settings']['application']['fetch_backend'] = FETCHER
+    try:
+        watch = add_watch(client, backend='system')
+        firecrawl.fail_with = (402, 'Payment required')
+        check(client, watch)
+        assert 'No Firecrawl checks left' in watch.get('last_error')
+        firecrawl.fail_with = (500, 'Scrape failed')
+        check(client, watch)
+        assert 'Firecrawl' in watch.get('last_error') and 'Scrape failed' in watch.get('last_error')
+        assert watch['fetch_backend'] == 'system', 'the watch was not changed'
+        firecrawl.fail_with = None
+        check(client, watch)
+        assert not watch.get('last_error'), 'and it is gone again after a check that worked'
+    finally:
+        datastore.data['settings']['application']['fetch_backend'] = was
+
+
 def test_running_low_warns_in_the_sidebar(client, firecrawl):
     firecrawl.remaining = 42
     usage.refresh()
@@ -124,42 +145,45 @@ def test_running_low_warns_in_the_sidebar(client, firecrawl):
     assert 'title="Firecrawl - only 42 checks left"' in sidebar and '<span class="action-badge">42 left</span>' in sidebar
 
 
-def test_a_blocked_watch_is_switched_to_firecrawl(client, firecrawl):
+def test_a_blocked_watch_offers_firecrawl_as_its_fetch_method(client, firecrawl):
     watch = add_watch(client, backend='html_requests')
     watch['last_error'] = '403 (Access denied) received'
-    enable_url = url_for('firecrawl_fetcher.enable', uuid=watch['uuid'])
+    datastore = client.application.config['DATASTORE']
+    offer = plugin.watch_list_error_actions(watch, datastore, watch['last_error'])
+    edit_url = url_for(offer['endpoint'], **offer['endpoint_args'])
+    assert edit_url == f"/edit/{watch['uuid']}?attention=fetch_backend&attention_value={FETCHER}#request"
 
     if has_hook('watch_list_error_actions'):
         row = client.get(url_for('watchlist.index')).get_data(as_text=True)
-        assert f'<a class="watch-error-action" href="{enable_url}"' in row and '>Enable Firecrawl</a>, or <a href=' in row
+        assert f'<a class="watch-error-action" href="{edit_url.replace("&", "&amp;")}"' in row and '>Enable Firecrawl</a>, or <a href=' in row
         assert 'src="/static/plugin/firecrawl-flame.svg"' in row
 
-    page = client.get(enable_url).get_data(as_text=True)
-    assert 'id="fc-enable"' in page and 'of the 640 that are left' in page
-    assert watch['fetch_backend'] == 'html_requests', 'looking changes nothing'
-
-    answer = client.post(enable_url, follow_redirects=True)
-    assert answer.status_code == 200 and b'Firecrawl is now the fetch method of this watch' in answer.data
-    assert watch['fetch_backend'] == FETCHER
-    wait_for_all_checks(client)
-    assert firecrawl.requests and not watch.get('last_error'), 'it was checked again straight away, through Firecrawl'
-
-    # Nothing more to offer once it is on Firecrawl
-    assert plugin.watch_list_error_actions(watch, client.application.config['DATASTORE'], '403 (Access denied) received') is None
-    assert client.get(url_for('firecrawl_fetcher.enable', uuid='no-such-watch')).status_code == 404
-
-
-def test_nothing_to_enable_with_when_out_of_checks(client, firecrawl):
-    firecrawl.manage_url = None
-    usage.note_out_of_checks('https://billing.example.test/more')
-    watch = add_watch(client, backend='html_requests')
-    enable_url = url_for('firecrawl_fetcher.enable', uuid=watch['uuid'])
-    # A fresh answer from the API wins over what was remembered
-    firecrawl.remaining = 0
-    page = client.get(enable_url + '?refresh=1').get_data(as_text=True)
-    assert 'id="fc-enable"' not in page and 'no checks left' in page
-    assert client.post(enable_url).status_code == 400
+    # Where the link goes: Firecrawl is one of the fetch methods there, with its flame, and nothing was switched
+    page = client.get(edit_url).get_data(as_text=True)
+    choice = page[page.index(f'value="{FETCHER}"'):]
+    choice = choice[:choice.index('</li>')]
+    assert 'firecrawl-flame.svg' in choice and 'Firecrawl - for sites that block other browsers' in choice
     assert watch['fetch_backend'] == 'html_requests'
+
+    # Chosen and saved there as any other fetch method, the next check goes through Firecrawl
+    watch['fetch_backend'] = FETCHER
+    watch['last_error'] = False
+    check(client, watch)
+    assert firecrawl.requests and not watch.get('last_error')
+    assert plugin.watch_list_error_actions(watch, datastore, '403 (Access denied) received') is None, 'nothing more to offer once it is on Firecrawl'
+
+
+def test_nothing_is_offered_without_checks_or_a_key(client, firecrawl, firecrawl_env):
+    watch = add_watch(client, backend='html_requests')
+    datastore = client.application.config['DATASTORE']
+    assert plugin.watch_list_error_actions(watch, datastore, '200 OK but changed') is None, 'only for a watch that was refused'
+    assert plugin.watch_list_error_actions(watch, datastore, '429 received')
+    usage.note_out_of_checks('https://billing.example.test/more')
+    assert plugin.watch_list_error_actions(watch, datastore, '403 (Access denied) received') is None
+    usage.reset()
+    firecrawl_env.delenv('FIRECRAWL_API_KEY')
+    firecrawl_env.delenv('BILLING_KEY', raising=False)
+    assert plugin.watch_list_error_actions(watch, datastore, '403 (Access denied) received') is None
 
 
 def test_fallback_is_off_until_asked_for(client, firecrawl, firecrawl_env):
@@ -175,5 +199,23 @@ def test_fallback_is_off_until_asked_for(client, firecrawl, firecrawl_env):
     assert ask(None) is None, 'only after a fetch failed'
     assert ask(Non200ErrorCodeReceived(status_code=500, url=watch['url'])) is None
     assert ask(blocked, tried=('html_requests', FETCHER)) is None
+    firecrawl_env.delenv('FIRECRAWL_FALLBACK_STATUS_CODES')
+
+    # The switch on the Firecrawl page
+    page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+    assert 'Automatically switch to Firecrawl on 403' in page and 'name="auto_when_blocked" value="y" >' in page
+    answer = client.post(url_for('firecrawl_fetcher.save_settings'), data={'auto_when_blocked': 'y'}, follow_redirects=True).get_data(as_text=True)
+    assert 'Firecrawl now takes over when a site answers 403' in answer and 'name="auto_when_blocked" value="y" checked>' in answer
+    assert ask(blocked) == {'backend': FETCHER, 'priority': 10}
+    assert ask(Non200ErrorCodeReceived(status_code=429, url=watch['url'])) is None, '403 unless the environment variable names others'
+    plugin.settings.reset()
+    assert ask(blocked) == {'backend': FETCHER, 'priority': 10}, 'it was saved: still on after a restart'
+
     usage.note_out_of_checks()
     assert ask(blocked) is None, 'nothing to pay with: the next fallback gets the attempt'
+    usage.reset()
+
+    # Switched off on the page wins over the environment variable
+    firecrawl_env.setenv('FIRECRAWL_FALLBACK_STATUS_CODES', '403,429')
+    client.post(url_for('firecrawl_fetcher.save_settings'), data={}, follow_redirects=True)
+    assert ask(blocked) is None

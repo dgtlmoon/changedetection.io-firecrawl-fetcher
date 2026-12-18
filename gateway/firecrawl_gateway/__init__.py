@@ -39,15 +39,17 @@ Settings, all environment variables:
     GATEWAY_MAX_TIMEOUT_MS              longest scrape a client may ask for. Default 120000
     GATEWAY_MAX_WAIT_MS                 most waiting inside a page a client may ask for. Default 15000
 """
+import hashlib
 import hmac
 import logging
 import math
 import os
 import threading
 import time
+import uuid
 from datetime import timedelta
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 
 from . import keys, policy
 from .store import Store, add_months, month_of, period_of, utcnow
@@ -193,6 +195,9 @@ def create_app(settings=None):
                 return answer
             in_flight[name] = mine + 1
 
+        def problem(kind, duration_ms, **more):
+            store.log_fetch_error(name, kind, url=body.get('url'), duration_ms=duration_ms, **more)
+
         got_place = False
         try:
             got_place = places.acquire(timeout=queue_seconds)
@@ -206,6 +211,10 @@ def create_app(settings=None):
                                          headers={'Authorization': f'Bearer {real_key}', 'Content-Type': 'application/json'})
             except requests.RequestException as e:
                 logger.error('Firecrawl not reached for %s: %s', name, type(e).__name__)
+                # Sent and then nothing came back: Firecrawl may have fetched and charged. Never connected: it did not
+                sent = not isinstance(e, (requests.ConnectTimeout, requests.ConnectionError)) or isinstance(e, requests.ReadTimeout)
+                problem('timeout' if isinstance(e, requests.Timeout) else 'unreachable', int((time.monotonic() - started) * 1000),
+                        maybe_charged=sent, message=type(e).__name__)
                 return refuse(502, 'Firecrawl could not be reached')
             duration_ms = int((time.monotonic() - started) * 1000)
 
@@ -216,9 +225,12 @@ def create_app(settings=None):
             if response.status_code in (401, 402, 403):
                 # Our own key or our own credits, not the client's: never tell a client it has run out because we have
                 logger.error('Firecrawl refused the gateway with HTTP %s: %s', response.status_code, scrub(response.text[:300]))
+                problem('gateway_refused', duration_ms, upstream_status=response.status_code, message=scrub(response.text[:300]))
                 return refuse(502, 'The gateway cannot use Firecrawl right now')
             if not isinstance(answer_json, dict):
                 logger.error('Firecrawl answered HTTP %s without JSON for %s', response.status_code, name)
+                # A page may have been fetched: an answer that cannot be read is no proof that nothing was charged
+                problem('not_json', duration_ms, upstream_status=response.status_code, maybe_charged=response.ok, message=scrub(response.text[:300]))
                 return refuse(502, 'Firecrawl did not answer with JSON')
 
             if response.ok and answer_json.get('success') and isinstance(answer_json.get('data'), dict):
@@ -232,8 +244,10 @@ def create_app(settings=None):
                     ensure(client, utcnow())
                     store.spend(name, credits, now=utcnow(), target_status=target_status, duration_ms=duration_ms)
                 logger.info('scrape for %s: %s credits, site answered %s, %s ms', name, credits, target_status, duration_ms)
-            elif isinstance(answer_json.get('error'), str):
-                answer_json['error'] = scrub(answer_json['error'])
+            else:
+                if isinstance(answer_json.get('error'), str):
+                    answer_json['error'] = scrub(answer_json['error'])
+                problem('upstream_error', duration_ms, upstream_status=response.status_code, message=answer_json.get('error') or scrub(response.text[:300]))
             return jsonify(answer_json), response.status_code
         finally:
             if got_place:
@@ -349,6 +363,17 @@ def create_app(settings=None):
             'given': balances.get(c['name'], {}).get('given', 0), 'remaining': balances.get(c['name'], {}).get('left', 0),
         } for c in known]})
 
+    @app.get('/admin/fetch-errors')
+    def admin_fetch_errors():
+        """?limit=50&client=name&maybe_charged=1: the fetches that did not end with a page, the newest first"""
+        if not is_admin():
+            return refuse(401, 'Unauthorized')
+        limit = request.args.get('limit', '50')
+        limit = min(1000, max(1, int(limit))) if limit.isdigit() else 50
+        maybe = request.args.get('maybe_charged')
+        rows = store.fetch_errors(limit, request.args.get('client') or None, None if maybe is None else maybe in ('1', 'true'))
+        return jsonify({'success': True, 'fetch_errors': [{**r, 'at': _iso(r['at'])} for r in rows]})
+
     @app.get('/admin/stats')
     def admin_stats():
         if not is_admin():
@@ -365,15 +390,66 @@ def create_app(settings=None):
             'credits_this_month': sum(u['credits'] for u in used.values()),
             'scrapes_this_month': sum(u['scrapes'] for u in used.values()),
             'by_client': used,
+            # Fetches that did not end with a page. "maybe_charged": sent to Firecrawl and no answer came, so Firecrawl
+            # may have charged for a page that no client was charged for
+            'fetch_errors_this_month': store.fetch_error_counts(start, end),
             'fetching_now': fetching,
             'max_concurrent': max_concurrent,
         })
 
-    @app.get('/')
-    def dashboard():
+    def dashboard_login():
+        """None when the dashboard's password was given, otherwise the answer that asks for it"""
         password = request.authorization.password if request.authorization and request.authorization.password else ''
         if not hmac.compare_digest(password.encode(), conf['GATEWAY_ADMIN_SECRET'].encode()):
             return Response('The admin secret is the password, any user name.', 401, {'WWW-Authenticate': 'Basic realm="Firecrawl gateway"'})
+        return None
+
+    # The browser sends the dashboard's password by itself, also for a form on somebody else's page. This is in our
+    # form and nowhere else, another site cannot read it
+    form_token = hmac.new(conf['GATEWAY_ADMIN_SECRET'].encode(), b'dashboard-form', hashlib.sha256).hexdigest()
+
+    @app.post('/grant')
+    def dashboard_grant():
+        """The dashboard's "Give checks" form. Gives them to any name, a client that is not there yet is made
+        (with no monthly checks). Sending the same form again gives nothing more."""
+        answer = dashboard_login()
+        if answer:
+            return answer
+        form = request.form
+        if not hmac.compare_digest(form.get('token', '').encode(), form_token.encode()):
+            return Response('This form is too old, open the dashboard again.', 400)
+
+        def back(kind, text):
+            return redirect(url_for('dashboard', **{kind: text}), 303)
+
+        name, reference, comment = form.get('name', '').strip(), form.get('reference', ''), form.get('comment', '').strip()
+        try:
+            amount, months = int(form.get('amount', '')), int(form.get('months', paid_months))
+        except ValueError:
+            return back('error', 'How many checks: a whole number')
+        if not keys.valid_name(name):
+            return back('error', 'A name is letters, digits, dots, dashes and underscores')
+        if not 1 <= amount <= MOST_CHECKS or not 0 <= months <= 120:
+            return back('error', f'From 1 to {MOST_CHECKS:,} checks, for 0 to 120 months')
+        if not reference.startswith('dashboard:') or len(reference) > 60:
+            return back('error', 'This form is too old, open the dashboard again')
+        now = utcnow()
+        with lock:
+            if not store.get_client(name):
+                store.put_client(name, 0)
+                logger.info('client %s made from the dashboard', name)
+        this_month, _ = month_of(now)
+        if not store.grant(name, amount, 'adjustment', reference, period_of(now), add_months(this_month, months) if months else None,
+                           comment or 'given on the dashboard'):
+            return back('done', f'{name} already has these, nothing more was given')
+        logger.info('client %s was given %s checks on the dashboard', name, amount)
+        return back('done', f'{name} was given {amount:,} checks')
+
+    @app.get('/')
+    def dashboard():
+        answer = dashboard_login()
+        if answer:
+            return answer
         now = utcnow()
         start, end = month_of(now)
         used = store.used_by_client(start, end)
@@ -407,6 +483,10 @@ def create_app(settings=None):
             credits=sum(u['credits'] for u in used.values()), scrapes=sum(u['scrapes'] for u in used.values()),
             allowance=sum(r['allowance'] for r in rows), active=sum(1 for r in rows if r['used']),
             fetching_now=sum(fetching.values()), max_concurrent=max_concurrent, upstream=upstream.split('://', 1)[-1],
+            problems=store.fetch_errors(15), problem_counts=store.fetch_error_counts(start, end),
+            free_checks=free_checks,
+            form_token=form_token, form_reference=f'dashboard:{uuid.uuid4().hex}', paid_months=paid_months,
+            done=request.args.get('done', '')[:200], error=request.args.get('error', '')[:200],
             number=lambda n: f'{n:,}')
 
     @app.get('/healthz')

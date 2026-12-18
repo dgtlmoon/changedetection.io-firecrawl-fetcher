@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="60">
 <title>Firecrawl gateway · {{ month }}</title>
 <style>
     :root {
@@ -62,6 +61,20 @@
     .bars span:last-child { outline: 1px dashed var(--soft); outline-offset: 2px; }
     .axis { display: flex; justify-content: space-between; padding: 8px 20px 14px; font: 0.72rem var(--mono); color: var(--soft); }
 
+    .give { padding: 16px 18px; margin-bottom: 18px; }
+    .give form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+    .give label { display: flex; flex-direction: column; gap: 5px; font: 0.66rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--soft); }
+    .give input, .give select { font: 0.85rem var(--mono); padding: 9px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper, #fff); color: var(--ink); }
+    .give input:focus, .give select:focus { outline: 2px solid var(--heat); outline-offset: 1px; }
+    .give .grow { flex: 1 1 180px; } .give .grow input { width: 100%; box-sizing: border-box; }
+    .give input[name=amount] { width: 110px; }
+    .give button { font: 600 0.85rem var(--mono); padding: 10px 16px; border: 0; border-radius: 4px; background: var(--heat); color: #fff; cursor: pointer; }
+    .give button:hover { filter: brightness(1.06); }
+    .give .rules { margin: 14px 0 0; font: 0.74rem/1.5 var(--mono); color: var(--soft); }
+    .note { font: 0.8rem var(--mono); padding: 10px 14px; border-radius: 4px; margin-bottom: 14px; border: 1px solid var(--rule); background: var(--sheet); }
+    .note.error { border-color: var(--red, #c8372d); color: var(--red, #c8372d); }
+    td.name a.give-to { font: 0.66rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; margin-inline-start: 10px; color: var(--soft); text-decoration: none; opacity: 0; }
+    tr:hover a.give-to, a.give-to:focus { opacity: 1; color: var(--heat); }
     .tools { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
     input[type=search] { font: 0.85rem var(--mono); padding: 9px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); color: var(--ink); width: min(320px, 100%); }
     input[type=search]:focus { outline: 2px solid var(--heat); outline-offset: 1px; }
@@ -121,6 +134,38 @@
 
     <section class="rise" style="--i: 3">
         <h2>Clients <small>{{ number(allowance) }} checks a month given out</small></h2>
+        {% if done %}<div class="note">{{ done }}</div>{% endif %}
+        {% if error %}<div class="note error">{{ error }}</div>{% endif %}
+        <div class="sheet give">
+            <form method="post" action="{{ url_for('dashboard_grant') }}" id="give">
+                <input type="hidden" name="token" value="{{ form_token }}">
+                <input type="hidden" name="reference" value="{{ form_reference }}">
+                <label class="grow">Give checks to
+                    <input name="name" list="names" required autocomplete="off" placeholder="client name" pattern="[A-Za-z0-9._\-]+" maxlength="190">
+                </label>
+                <label>How many
+                    <input name="amount" type="number" min="1" max="100000000" required placeholder="500">
+                </label>
+                <label>They last
+                    <select name="months">
+                        <option value="1"{{ ' selected' if paid_months == 1 }}>this month</option>
+                        <option value="2"{{ ' selected' if paid_months == 2 }}>this month and the next</option>
+                        <option value="3"{{ ' selected' if paid_months == 3 }}>3 months</option>
+                        <option value="12"{{ ' selected' if paid_months > 3 }}>12 months</option>
+                        <option value="0">until they are used</option>
+                    </select>
+                </label>
+                <label class="grow">Comment
+                    <input name="comment" maxlength="80" placeholder="why, for the record">
+                </label>
+                <button type="submit">Give</button>
+            </form>
+            <p class="rules">
+                {% if free_checks %}Free checks: {{ number(free_checks) }} a month for every client, use it or lose it: what is left is gone at the end of the month and never adds up.{% else %}Free checks are off.{% endif %}
+                Monthly checks and what is given here {% if paid_months > 1 %}roll over: they can be spent for {{ paid_months }} months{% else %}do not roll over{% endif %}. What runs out first is spent first.
+            </p>
+            <datalist id="names">{% for r in rows %}<option value="{{ r.name }}">{% endfor %}</datalist>
+        </div>
         {% if rows %}
         <div class="tools">
             <input type="search" id="filter" placeholder="Filter by name" autocomplete="off">
@@ -132,7 +177,7 @@
                 <tbody>
                 {% for r in rows %}
                     <tr class="{{ r.state }}" data-name="{{ r.name|lower }}">
-                        <td class="name">{{ r.name }}{% if r.fetching %}<span class="live">fetching {{ r.fetching }}</span>{% endif %}{% if r.disabled %}<span class="live off">off</span>{% elif r.free_only %}<span class="live off">free only</span>{% endif %}</td>
+                        <td class="name">{{ r.name }}<a class="give-to" href="#give" data-give="{{ r.name }}">give checks</a>{% if r.fetching %}<span class="live">fetching {{ r.fetching }}</span>{% endif %}{% if r.disabled %}<span class="live off">off</span>{% elif r.free_only %}<span class="live off">free only</span>{% endif %}</td>
                         <td><div class="meter" title="{{ r.share }}%"><i style="width: {{ r.share }}%"></i></div></td>
                         <td class="num">{{ number(r.used) }}</td>
                         <td class="num hide-narrow">{{ number(r.allowance) }}</td>
@@ -147,9 +192,50 @@
         {% endif %}
     </section>
 
-    <footer>This page reloads every minute. The same numbers as JSON: /admin/stats and /admin/clients.</footer>
+    <section class="rise" style="--i: 4">
+        <h2>Fetches that failed <small>{{ number(problem_counts.by_kind.values()|sum) }} this month</small></h2>
+        {% if problem_counts.maybe_charged %}
+        <div class="note error">{{ number(problem_counts.maybe_charged) }} {{ 'fetch' if problem_counts.maybe_charged == 1 else 'fetches' }} this month: sent to Firecrawl and no answer came back. Firecrawl may have charged for {{ 'it' if problem_counts.maybe_charged == 1 else 'them' }}, no client was. Compare with Firecrawl's own usage.</div>
+        {% endif %}
+        {% if problems %}
+        <div class="sheet">
+            <table>
+                <thead><tr><th>When (UTC)</th><th>Client</th><th>What</th><th class="num hide-narrow">HTTP</th><th class="num hide-narrow">Seconds</th><th class="hide-narrow">Detail</th></tr></thead>
+                <tbody>
+                {% for p in problems %}
+                    <tr>
+                        <td class="name">{{ p.at.strftime('%d %b %H:%M:%S') }}</td>
+                        <td class="name">{{ p.client }}</td>
+                        <td class="name">{{ p.kind|replace('_', ' ') }}{% if p.maybe_charged %}<span class="live">maybe charged</span>{% endif %}</td>
+                        <td class="num hide-narrow">{{ p.upstream_status or '' }}</td>
+                        <td class="num hide-narrow">{{ '%.1f'|format(p.duration_ms / 1000) if p.duration_ms is not none else '' }}</td>
+                        <td class="name hide-narrow" title="{{ p.url or '' }}">{{ (p.message or '')|truncate(70) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="sheet empty">None. Every fetch that does not end with a page is written here.</div>
+        {% endif %}
+    </section>
+
+    <footer>This page reloads every minute. The same numbers as JSON: /admin/stats, /admin/clients and /admin/fetch-errors.</footer>
 </main>
 <script>
+    (function () {
+        var form = document.getElementById('give');
+        Array.prototype.forEach.call(document.querySelectorAll('a.give-to'), function (link) {
+            link.addEventListener('click', function () {
+                form.elements.name.value = link.getAttribute('data-give');
+                form.elements.amount.focus();
+            });
+        });
+        // The page reloads every minute: not while somebody is filling this in
+        var reload = setTimeout(function () { location.replace(location.pathname); }, 60000);
+        form.addEventListener('input', function () { clearTimeout(reload); });
+        form.addEventListener('focusin', function () { clearTimeout(reload); });
+    })();
     (function () {
         var filter = document.getElementById('filter');
         if (!filter) { return; }

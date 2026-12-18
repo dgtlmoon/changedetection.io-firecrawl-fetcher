@@ -30,6 +30,7 @@ def make_gateway(fake, tmp_path, **more):
     from firecrawl_gateway import store
     with app.store.engine.begin() as connection:
         connection.execute(store.usages.delete())
+        connection.execute(store.fetch_errors.delete())
         connection.execute(store.grants.delete())
         connection.execute(store.clients.delete())
     return app
@@ -250,7 +251,7 @@ def test_free_checks_every_month_without_anybody_adding_the_client(fake, tmp_pat
     assert http.post('/v2/scrape', json=SCRAPE, headers=key_of('free-rider')).status_code == 200
     login = {'Authorization': 'Basic ' + base64.b64encode(b'anyone:admin-secret-for-tests').decode()}
     html = http.get('/', headers=login).get_data(as_text=True)
-    assert 'free-rider<span class="live off">free only</span>' in html
+    assert 'data-give="free-rider">give checks</a><span class="live off">free only</span>' in html
 
 
 def test_a_client_can_be_turned_off(fake, tmp_path):

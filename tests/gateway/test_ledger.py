@@ -348,3 +348,93 @@ def test_whatever_happens_no_grant_is_spent_past_what_it_gave(fake, tmp_path):
     for name in names:
         assert sum(u['credits'] for u in usages if u['client'] == name) == spent[name], 'every credit that was spent is on record, once'
     assert len({(g['client'], g['reference']) for g in grants.values()}) == len(grants)
+
+
+def test_checks_are_given_on_the_dashboard(fake, tmp_path, at):
+    import base64
+    import re
+    http = make_gateway(fake, tmp_path).test_client()
+    at(JAN)
+    login = {'Authorization': 'Basic ' + base64.b64encode(b'anyone:admin-secret-for-tests').decode()}
+    page = http.get('/', headers=login).get_data(as_text=True)
+    token = re.search(r'name="token" value="([0-9a-f]{64})"', page).group(1)
+    reference = re.search(r'name="reference" value="(dashboard:[0-9a-f]{32})"', page).group(1)
+    form = {'token': token, 'reference': reference, 'name': 'new-otter', 'amount': '25', 'months': '0', 'comment': 'sorry for the outage'}
+
+    assert http.post('/grant', data=form).status_code == 401, 'not without the password'
+    assert http.post('/grant', data={**form, 'token': 'f' * 64}, headers=login).status_code == 400, "not from a form on somebody else's page"
+    assert http.get('/admin/clients', headers=ADMIN).json['clients'] == []
+
+    answer = http.post('/grant', data=form, headers=login)
+    assert answer.status_code == 303 and 'done=new-otter+was+given+25+checks' in answer.headers['Location']
+    assert 'new-otter was given 25 checks' in http.get(answer.headers['Location'], headers=login).get_data(as_text=True)
+    assert left(http, 'new-otter') == 25, 'the client was made, its key works'
+    mine = grants_of(http, 'new-otter')[reference]
+    assert mine['source'] == 'adjustment' and mine['comment'] == 'sorry for the outage' and mine['expires_at'] is None
+
+    # The back button, a double click, a reload of the form
+    again = http.post('/grant', data=form, headers=login)
+    assert 'already+has+these' in again.headers['Location'] and left(http, 'new-otter') == 25
+
+    for bad in ({'amount': '0'}, {'amount': 'lots'}, {'amount': '100000001'}, {'name': 'bad name'}, {'name': ''}, {'months': '-1'}, {'reference': 'plan:2027-01'}):
+        answer = http.post('/grant', data={**form, 'reference': 'dashboard:' + 'a' * 32, **bad}, headers=login)
+        assert answer.status_code == 303 and 'error=' in answer.headers['Location'], bad
+    assert left(http, 'new-otter') == 25
+    assert '<b>hello</b>' not in http.get('/?done=<b>hello</b>', headers=login).get_data(as_text=True), 'what is shown back is escaped'
+
+
+def test_every_fetch_that_fails_is_in_the_fetch_error_log(fake, tmp_path, at, monkeypatch):
+    import base64
+
+    import requests
+    app = make_gateway(fake, tmp_path)
+    http = app.test_client()
+    at(JAN)
+    http.put('/admin/clients/otter', json={'monthly_checks': 9}, headers=ADMIN)
+
+    fake.fail_with = (500, f'broken, and the key is {fake.key}')
+    assert scrape(http, 'otter') == 500
+    fake.fail_with = (402, 'Insufficient credits')
+    assert scrape(http, 'otter') == 502
+    fake.fail_with = None
+
+    real_post = requests.post
+    for error in (requests.ReadTimeout('no answer'), requests.ConnectTimeout('no connection'), requests.ConnectionError('refused')):
+        def post(*args, _error=error, **kwargs):
+            raise _error
+        monkeypatch.setattr(requests, 'post', post)
+        assert scrape(http, 'otter') == 502
+    monkeypatch.setattr(requests, 'post', real_post)
+    assert scrape(http, 'otter') == 200, 'a page that arrived is not in the log'
+
+    rows = http.get('/admin/fetch-errors', headers=ADMIN).json['fetch_errors']
+    assert [(r['kind'], r['maybe_charged'], r['upstream_status']) for r in reversed(rows)] == [
+        ('upstream_error', False, 500), ('gateway_refused', False, 402),
+        ('timeout', True, None), ('timeout', False, None), ('unreachable', False, None)]
+    assert all(r['client'] == 'otter' and r['url'] == SCRAPE['url'] and r['provider'] == 'firecrawl' for r in rows)
+    assert fake.key not in str(rows) and '[key]' in rows[-1]['message'], 'the real key is never written to the log'
+    assert left(http, 'otter') == 8, 'none of the five cost the client anything'
+
+    only = http.get('/admin/fetch-errors?maybe_charged=1', headers=ADMIN).json['fetch_errors']
+    assert [r['kind'] for r in only] == ['timeout']
+    assert http.get('/admin/fetch-errors').status_code == 401
+    assert http.get('/admin/stats', headers=ADMIN).json['fetch_errors_this_month'] == {
+        'by_kind': {'upstream_error': 1, 'gateway_refused': 1, 'timeout': 2, 'unreachable': 1}, 'maybe_charged': 1}
+
+    login = {'Authorization': 'Basic ' + base64.b64encode(b'anyone:admin-secret-for-tests').decode()}
+    page = http.get('/', headers=login).get_data(as_text=True)
+    assert 'maybe charged</span>' in page and '1 fetch this month: sent to Firecrawl and no answer came back' in page
+
+
+def test_the_fetch_error_log_forgets_after_three_months_and_never_breaks_a_request(fake, tmp_path, monkeypatch):
+    from datetime import timedelta
+    app = make_gateway(fake, tmp_path)
+    now = ledger.utcnow()
+    monkeypatch.setattr(ledger, 'utcnow', lambda: now - timedelta(days=120))
+    app.store.log_fetch_error('otter', 'timeout')
+    monkeypatch.setattr(ledger, 'utcnow', lambda: now)
+    app.store.log_fetch_error('otter', 'unreachable')
+    assert [r['kind'] for r in app.store.fetch_errors()] == ['unreachable']
+    # A database that is gone while the log is written
+    monkeypatch.setattr(app.store, 'engine', None)
+    app.store.log_fetch_error('otter', 'timeout')

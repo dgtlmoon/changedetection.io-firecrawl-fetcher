@@ -8,7 +8,7 @@ import time
 from changedetectionio.plugin_api import hookimpl
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from . import config, usage
+from . import config, settings, usage
 
 PLUGIN_ID = 'firecrawl_fetcher'
 # Fetcher names must start with 'html_', this is what is stored in a watch's 'fetch_backend'
@@ -95,7 +95,8 @@ def _page_context():
         'is_default_api': config.api_url() == config.DEFAULT_API_URL,
         'masked_key': config.masked_key(),
         'env_vars': config.ENV_VARS,
-        'fallback_codes': sorted(config.fallback_status_codes()),
+        'fallback_codes': sorted(fallback_codes()),
+        'fallback_from_env': bool(config.fallback_status_codes()),
         'country': config.country(),
         'firecrawl_site': config.FIRECRAWL_SITE,
         'signup_url': config.SIGNUP_URL,
@@ -104,6 +105,26 @@ def _page_context():
         'flame_url': url_for('static_content', group='plugin', filename=FLAME_FILE),
         'number': _number,
     }
+
+
+def fallback_codes():
+    """The status codes after which a check of another fetch method is tried again with Firecrawl. Off until asked
+    for: by the switch on the Firecrawl page (403, or the codes of FIRECRAWL_FALLBACK_STATUS_CODES), and until
+    that switch was ever saved by the environment variable alone."""
+    switch = settings.load(datastore.datastore_path if datastore else None).get('auto_when_blocked')
+    from_env = config.fallback_status_codes()
+    if switch is None:
+        return from_env
+    return (from_env or {403}) if switch else set()
+
+
+@blueprint.route('/settings', methods=['POST'])
+def save_settings():
+    if not datastore:
+        abort(503)
+    settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')))
+    flash('Firecrawl now takes over when a site answers 403.' if fallback_codes() else 'Firecrawl is only used by the watches that have it as their fetch method.')
+    return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
 @blueprint.route('/')
@@ -120,37 +141,6 @@ def overview():
     days = [{'label': time.strftime('%-d %b', time.gmtime(d['day'])), 'checks': d['checks'], 'height': round(d['checks'] / peak * 100)}
             for d in summary['per_day']]
     return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, **context)
-
-
-@blueprint.route('/enable/<string:uuid>', methods=['GET', 'POST'])
-def enable(uuid):
-    """From the "Enable Firecrawl" link next to a blocked watch: says what it costs, then switches the watch over."""
-    watch = datastore.data['watching'].get(uuid) if datastore else None
-    if not watch:
-        abort(404)
-    context = _page_context()
-    can_enable = context['configured'] and context['level'] != 'out'
-    if request.method == 'POST':
-        if not can_enable:
-            abort(400)
-        watch['fetch_backend'] = FETCHER_NAME
-        watch.commit()
-        _queue(uuid)
-        flash('Firecrawl is now the fetch method of this watch, it is being checked again.')
-        return redirect(url_for('watchlist.index'))
-    return render_template(f'{PLUGIN_ID}/enable.html', watch=watch, uuid=uuid, can_enable=can_enable,
-                           already=_watch_uses_firecrawl(watch), **context)
-
-
-def _queue(uuid):
-    """Check the watch now. The queue is not part of the plugin API, so a change there only costs the immediate recheck."""
-    from loguru import logger
-    try:
-        from changedetectionio import queuedWatchMetaData, worker_pool
-        from changedetectionio.flask_app import update_q
-        worker_pool.queue_item_async_safe(update_q, queuedWatchMetaData.PrioritizedItem(priority=1, item={'uuid': uuid}))
-    except Exception as e:
-        logger.warning(f'Firecrawl: watch {uuid} not queued for a recheck: {e}')
 
 
 @hookimpl
@@ -208,7 +198,7 @@ def plugin_static_path():
 @hookimpl
 def select_fetch_backend(watch, datastore, backend_name, failed_fetch, tried):
     """With FIRECRAWL_FALLBACK_STATUS_CODES set: a check that another fetcher got blocked on is retried with Firecrawl."""
-    codes = config.fallback_status_codes()
+    codes = fallback_codes()
     if not codes or failed_fetch is None or backend_name == FETCHER_NAME or FETCHER_NAME in tried:
         return None
     # Nothing to pay with: leave the attempt to the next fallback in line
@@ -224,14 +214,18 @@ _BLOCKED = re.compile(r'\b(403|429)\b')
 
 @hookimpl
 def watch_list_error_actions(watch, datastore, last_error):
-    """Next to the error of a watch that a site blocked: a link to switch that watch to Firecrawl.
+    """Next to the error of a watch that a site blocked: a link to that watch's fetch method, with Firecrawl
+    pointed out. The choice is made there, where every other fetch method is chosen, nothing is switched by the link.
     Needs a changedetection.io that has this hook, older ones never call it."""
     if not _BLOCKED.search(str(last_error or '')) or _watch_uses_firecrawl(watch):
+        return None
+    if not config.is_configured() or usage.level() == 'out':
+        # Nothing to fetch with: the sidebar says why
         return None
     return {
         'label': 'Enable Firecrawl',
         'title': 'Fetch this page through Firecrawl, which gets past most bot protection',
-        'endpoint': f'{PLUGIN_ID}.enable',
-        'endpoint_args': {'uuid': watch.get('uuid')},
+        'endpoint': 'ui.ui_edit.edit_page',
+        'endpoint_args': {'uuid': watch.get('uuid'), '_anchor': 'request', 'attention': 'fetch_backend', 'attention_value': FETCHER_NAME},
         'icon': {'filename': FLAME_FILE, 'group': 'plugin', 'alt': 'Firecrawl'},
     }

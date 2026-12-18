@@ -17,8 +17,9 @@ how they roll over: a grant that lasts two months is still there next month, aft
 MySQL in production (GATEWAY_DATABASE_URL=mysql+pymysql://user:password@host/database), anything SQLAlchemy can
 talk to works, the tests use SQLite. The tables are made at startup when they are not there.
 """
+import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, Index, Integer, MetaData, String, Table, UniqueConstraint, create_engine, delete, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
@@ -80,6 +81,27 @@ usages = Table(
     Index('firecrawl_gateway_credit_usages_at', 'at'),
 )
 
+# Every fetch that did not end with a page: what happened, for whom, and whether it may have cost a credit anyway
+fetch_errors = Table(
+    'firecrawl_gateway_fetch_error_log', metadata,
+    Column('id', _id, primary_key=True, autoincrement=True),
+    Column('at', DateTime, nullable=False),
+    Column('client', String(190), nullable=False),
+    # timeout, unreachable, gateway_refused, upstream_error, not_json
+    Column('kind', String(32), nullable=False),
+    Column('provider', String(32), nullable=False),
+    Column('url', String(512), nullable=True),
+    # What the fetching API answered, when it answered
+    Column('upstream_status', Integer, nullable=True),
+    Column('duration_ms', Integer, nullable=True),
+    # The request was sent and no answer came: the API may have fetched the page and charged for it, the client
+    # was not charged. These are the rows to hold against the API's own usage
+    Column('maybe_charged', Boolean, nullable=False, default=False),
+    Column('message', String(500), nullable=True),
+    Index('firecrawl_gateway_fetch_error_log_at', 'at'),
+    Index('firecrawl_gateway_fetch_error_log_client', 'client', 'at'),
+)
+
 
 def utcnow():
     """Naive UTC, what the DateTime columns hold."""
@@ -116,6 +138,7 @@ class Store:
             options['pool_recycle'] = 1800
         self.engine = create_engine(database_url, **options)
         metadata.create_all(self.engine)
+        self._errors_pruned = None
 
     def ping(self):
         with self.engine.connect() as connection:
@@ -289,3 +312,42 @@ class Store:
                 usages.c.at >= start, usages.c.at < end).group_by(day)).all()
         # MySQL gives a date, SQLite a string
         return {str(when): int(credits) for when, credits in rows}
+
+    # The fetch error log
+
+    def log_fetch_error(self, client, kind, provider='firecrawl', url=None, upstream_status=None, duration_ms=None, maybe_charged=False,
+                        message=None, keep_days=90):
+        """Never raises: a log that cannot be written must not turn a failed fetch into a crash."""
+        now = utcnow()
+        try:
+            with self.engine.begin() as connection:
+                connection.execute(insert(fetch_errors).values(
+                    at=now, client=client, kind=kind, provider=provider, url=str(url)[:512] if url else None, upstream_status=upstream_status,
+                    duration_ms=duration_ms, maybe_charged=bool(maybe_charged), message=str(message)[:500] if message else None))
+                # Once a day the old rows go
+                if keep_days and self._errors_pruned != now.date():
+                    self._errors_pruned = now.date()
+                    connection.execute(delete(fetch_errors).where(fetch_errors.c.at < now - timedelta(days=keep_days)))
+        except Exception:
+            logging.getLogger('firecrawl_gateway').exception('The fetch error log could not be written')
+
+    def fetch_errors(self, limit=50, client=None, maybe_charged=None):
+        """The newest first"""
+        query = select(fetch_errors).order_by(fetch_errors.c.id.desc()).limit(limit)
+        if client:
+            query = query.where(fetch_errors.c.client == client)
+        if maybe_charged is not None:
+            query = query.where(fetch_errors.c.maybe_charged == maybe_charged)
+        with self.engine.connect() as connection:
+            return [dict(row) for row in connection.execute(query).mappings()]
+
+    def fetch_error_counts(self, start, end):
+        """{'by_kind': {kind: how many}, 'maybe_charged': how many} between start and end"""
+        with self.engine.connect() as connection:
+            rows = connection.execute(select(fetch_errors.c.kind, fetch_errors.c.maybe_charged, func.count()).where(
+                fetch_errors.c.at >= start, fetch_errors.c.at < end).group_by(fetch_errors.c.kind, fetch_errors.c.maybe_charged)).all()
+        by_kind, maybe = {}, 0
+        for kind, charged, count in rows:
+            by_kind[kind] = by_kind.get(kind, 0) + int(count)
+            maybe += int(count) if charged else 0
+        return {'by_kind': by_kind, 'maybe_charged': maybe}

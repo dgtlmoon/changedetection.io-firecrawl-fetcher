@@ -44,9 +44,8 @@ When a watch is refused with a 403 or 429, its row in the watch list offers Fire
 
 ![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)
 
-One click shows what it costs, a second one switches the watch and checks it again:
-
-![The page that switches one watch to Firecrawl](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/enable.webp)
+The link opens that watch's **Request** tab with the fetch method pointed out, where Firecrawl is one of the choices,
+with its flame, next to the built-in ones. Choose it and save, as with any other fetch method.
 
 ## Install
 
@@ -86,7 +85,13 @@ All of them are environment variables.
 | `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. |
 | `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default: Firecrawl decides. `enhanced` gets past more, and costs more credits. |
 | `FIRECRAWL_WAIT_MS` | Milliseconds to let the page settle before it is read. Default `2000`. |
-| `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: a check that gets one of these from another fetch method is tried again with Firecrawl, without changing the watch. Default: off. |
+| `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: which answers the switch below acts on. Default `403`. Setting it also switches it on, until the switch on the page is saved. |
+
+### Automatically switch to Firecrawl on 403
+
+A switch on the Firecrawl page, off by default. With it on, a check of any watch that a site refuses is tried again
+through Firecrawl straight away. The watch itself is not changed, and each such check uses one Firecrawl check. With
+it off, only the watches that have Firecrawl as their fetch method use it.
 
 ## Good to know
 
@@ -95,7 +100,8 @@ All of them are environment variables.
   a change that never happened.
 - **The API key is never shown or logged.** The overview shows its first characters, error messages have it removed.
 - **"Enable Firecrawl" in the watch list** needs a changedetection.io with the `watch_list_error_actions` plugin hook.
-  On an older one everything else works, and you choose the fetch method in the watch's settings.
+  On an older one everything else works, and you choose the fetch method in the watch's settings. It is not offered
+  when there is no key or no checks are left.
 - Only two calls of the Firecrawl API are used: `POST /v2/scrape` and `GET /v2/team/credit-usage`. Anything that
   answers those the same way works as `FIRECRAWL_API_URL`.
 
@@ -189,7 +195,8 @@ curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
 | `POST /admin/clients/<name>/grants` | `{"amount", "reference", "comment", "months", "source"}`: give checks once. |
 | `GET /admin/clients/<name>/grants` | What can still be spent, grant by grant. |
 | `GET /admin/clients`, `GET /admin/stats` | Everybody, and the month's totals to compare with Firecrawl's own. |
-| `GET /` | The dashboard. `GET /healthz` for health checks. |
+| `GET /admin/fetch-errors` | Every fetch that did not end with a page, the newest first. `?maybe_charged=1`: the ones Firecrawl may have charged for although no answer arrived. |
+| `GET /` | The dashboard: usage, a form to give any client checks, and the failed fetches. `GET /healthz` for health checks. |
 
 Settings: `GATEWAY_DATABASE_URL`, `FIRECRAWL_API_KEY`, `GATEWAY_SIGNING_SECRET` and `GATEWAY_ADMIN_SECRET` are needed.
 The others, with their defaults, are at the top of [`gateway/firecrawl_gateway/__init__.py`](gateway/firecrawl_gateway/__init__.py).

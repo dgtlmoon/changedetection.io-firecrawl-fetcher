@@ -21,11 +21,13 @@ def fake():
 @pytest.fixture
 def firecrawl_env(monkeypatch, fake):
     """The plugin's settings, pointing at the fake. Returns monkeypatch for more."""
-    from changedetectionio_firecrawl_fetcher import usage
+    from changedetectionio_firecrawl_fetcher import settings, usage
     for name in FIRECRAWL_ENV:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv('FIRECRAWL_API_KEY', fake.key)
     monkeypatch.setenv('FIRECRAWL_API_URL', fake.url)
     usage.reset()
+    settings.reset()
     yield monkeypatch
     usage.reset()
+    settings.reset()

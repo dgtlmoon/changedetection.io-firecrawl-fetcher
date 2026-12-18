@@ -40,7 +40,7 @@ services:
         <div class="fc-card fc-rise" style="--i: 3">
             <h3>Takes over when blocked</h3>
             <div class="fc-stat">{% if fallback_codes %}{{ fallback_codes|join(' ') }}{% else %}off{% endif %}</div>
-            <div class="fc-stat-note">{% if fallback_codes %}a check that gets one of these is retried with Firecrawl{% else %}set <code>FIRECRAWL_FALLBACK_STATUS_CODES</code> to turn it on{% endif %}</div>
+            <div class="fc-stat-note">{% if fallback_codes %}a check that gets one of these is retried with Firecrawl{% else %}switch it on below{% endif %}</div>
         </div>
     </div>
 
@@ -52,7 +52,19 @@ services:
         <div class="fc-axis"><span>{{ days[0].label }}</span><span>today</span></div>
     </div>
 
-    <div class="fc-card fc-wide fc-rise" style="--i: 5">
+    <form class="fc-card fc-wide fc-rise fc-switch" style="--i: 5" method="POST" action="{{ url_for(plugin_id ~ '.save_settings') }}" id="fc-settings">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>
+            <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
+            <span>
+                <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }}</strong>
+                <small>When any watch is refused by a site, that check is tried again through Firecrawl, without changing the watch. Uses one check each time. Off: only the watches that have Firecrawl as their fetch method use it.</small>
+            </span>
+        </label>
+        <button type="submit" class="fc-cta fc-cta-small">Save</button>
+    </form>
+
+    <div class="fc-card fc-wide fc-rise" style="--i: 6">
         <h3>Where the checks went</h3>
         {% if watches %}
         <table class="fc-table" id="fc-per-watch">
