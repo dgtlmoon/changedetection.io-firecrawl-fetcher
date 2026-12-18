@@ -52,7 +52,7 @@ from datetime import timedelta
 
 from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 
-from . import keys, policy
+from . import policy
 from .store import Store, add_months, month_of, period_of, utcnow
 
 logger = logging.getLogger('firecrawl_gateway')
@@ -88,6 +88,9 @@ def _iso(moment):
 
 def create_app(settings=None):
     """settings: a dict used instead of the environment (tests)."""
+    # Here and not at the top: "python -m firecrawl_gateway.keys" imports this package first, and Python warns when
+    # the module it is about to run was already imported by then
+    from . import keys
     source = dict(os.environ) if settings is None else dict(settings)
     missing = [name for name in NEEDED if not source.get(name)]
     if missing:
