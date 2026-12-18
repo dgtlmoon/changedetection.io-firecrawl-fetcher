@@ -10,7 +10,7 @@
 <h1 align="center">Firecrawl fetcher for changedetection.io</h1>
 
 <p align="center">
-  Monitor the pages that block every other browser.<br>
+  For tough to fetch web-pages.<br>
   A fetch method for <a href="https://changedetection.io">changedetection.io</a> that gets the page through <a href="https://firecrawl.link/leigh">Firecrawl</a>.
 </p>
 
@@ -29,7 +29,7 @@
 ## What it does
 
 Some sites answer a monitor with "403 Access denied", a captcha or an empty page, whatever browser or proxy you give it.
-[Firecrawl](https://firecrawl.link/leigh) runs browsers that get past most of that. This plugin adds it to
+[Firecrawl](https://firecrawl.link/leigh) runs browsers that can usually fetch those pages. This plugin adds it to
 [changedetection.io](https://changedetection.io) as one more fetch method, next to the built-in ones:
 
 - **Pick it per watch**, only for the pages that need it. Everything else about the watch stays as it is: filters,
@@ -75,7 +75,7 @@ pip install changedetection.io-firecrawl-fetcher
 FIRECRAWL_API_KEY=fc-your-key changedetection.io -d /path/to/datastore
 ```
 
-Then open a watch, **Edit**, the **Request** tab, and choose **Firecrawl - for sites that block other browsers**.
+Then open a watch, **Edit**, the **Request** tab, and choose **Firecrawl - for tough to fetch web-pages**.
 
 Installed without a key? The Firecrawl page in the sidebar tells you what to set.
 
@@ -88,7 +88,7 @@ All of them are environment variables.
 | `FIRECRAWL_API_KEY` | Your Firecrawl API key (starts with `fc-`). The only one that is needed. |
 | `FIRECRAWL_API_URL` | Where the Firecrawl API is. Default `https://api.firecrawl.dev`. Change it for a self-hosted Firecrawl or for the gateway below. |
 | `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. |
-| `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default: Firecrawl decides. `enhanced` gets past more, and costs more credits. |
+| `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default: Firecrawl decides. `enhanced` fetches more pages, and costs more credits. |
 | `FIRECRAWL_WAIT_MS` | Milliseconds to let the page settle before it is read. Default `2000`. |
 | `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: which answers the switch below acts on. Default `403`. Setting it also switches it on, until the switch on the page is saved. |
 

@@ -1,6 +1,10 @@
 <style>
     /* Scoped to the plugin's pages. Graphite, Paper and Heat are Firecrawl's own three colours, the rest follows the app's theme */
     #firecrawl-fetcher {
+        /* A flex item in the app's layout: without these it grows to its widest table and the page scrolls sideways */
+        min-width: 0;
+        width: 100%;
+        box-sizing: border-box;
         --fc-heat: #FA5D19;
         --fc-heat-soft: rgba(250, 93, 25, 0.14);
         --fc-graphite: #262626;
@@ -72,11 +76,12 @@
     #firecrawl-fetcher .fc-dot.is-out, #firecrawl-fetcher .fc-dot.is-error { background: var(--fc-red); box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.22); }
     #firecrawl-fetcher .fc-dot.is-setup, #firecrawl-fetcher .fc-dot.is-unknown { background: #8b8d98; box-shadow: none; }
 
-    #firecrawl-fetcher .fc-balance { display: flex; align-items: flex-end; gap: 18px 28px; flex-wrap: wrap; margin-top: 30px; }
-    #firecrawl-fetcher .fc-big { font: 700 clamp(34px, 5vw, 52px)/1 var(--fc-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    #firecrawl-fetcher .fc-balance { display: flex; align-items: center; gap: 18px 28px; flex-wrap: wrap; margin-top: 30px; }
+    /* As tall as the two lines of text beside it */
+    #firecrawl-fetcher .fc-big { font: 700 2.5rem/1 var(--fc-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     #firecrawl-fetcher .fc-big.is-low { color: var(--fc-amber); }
     #firecrawl-fetcher .fc-big.is-out { color: #ff7a7e; }
-    #firecrawl-fetcher .fc-big-note { font-size: 0.95rem; opacity: 0.8; padding-bottom: 2px; }
+    #firecrawl-fetcher .fc-big-note { font-size: 0.95rem; line-height: 1.25; opacity: 0.8; }
     #firecrawl-fetcher .fc-big-note b { display: block; font-size: 1.05rem; opacity: 1; }
     #firecrawl-fetcher .fc-cta {
         margin-inline-start: auto;
@@ -105,7 +110,7 @@
     #firecrawl-fetcher .fc-alert { margin-top: 18px; padding: 10px 14px; border-radius: 10px; background: rgba(229, 72, 77, 0.18); border: 1px solid rgba(229, 72, 77, 0.45); font-size: 0.9rem; }
 
     /* Cards below, in the app's own colours */
-    #firecrawl-fetcher .fc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 14px; }
+    #firecrawl-fetcher .fc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
     #firecrawl-fetcher .fc-card {
         background: var(--color-background);
         border: 1px solid var(--color-border-panel);
@@ -178,7 +183,26 @@
     @media (prefers-reduced-motion: reduce) {
         #firecrawl-fetcher .fc-rise, #firecrawl-fetcher .fc-meter span, #firecrawl-fetcher .fc-bars span { animation: none; }
     }
+    /* Narrow: the three figures become one row each, what it is on the left and the figure on the right */
+    @media (max-width: 760px) {
+        #firecrawl-fetcher .fc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+        #firecrawl-fetcher .fc-grid > .fc-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 12px 16px; }
+        #firecrawl-fetcher .fc-grid > .fc-card h3 { grid-column: 1; grid-row: 1; margin: 0; }
+        #firecrawl-fetcher .fc-grid > .fc-card .fc-stat-note { grid-column: 1; grid-row: 2; margin-top: 3px; }
+        #firecrawl-fetcher .fc-grid > .fc-card .fc-stat { grid-column: 2; grid-row: 1 / span 2; text-align: end; white-space: nowrap; }
+    }
     @media (max-width: 600px) {
+        #firecrawl-fetcher .fc-card { min-width: 0; padding: 16px; }
+        #firecrawl-fetcher .fc-switch { flex-direction: column; align-items: stretch; }
+        #firecrawl-fetcher .fc-switch .fc-cta-small { align-self: flex-start; }
+        /* Names keep their words whole, a date goes on two lines to leave them the room */
+        #firecrawl-fetcher .fc-table .num { white-space: normal; font-size: 0.8rem; }
+        #firecrawl-fetcher .fc-table td:first-child { overflow-wrap: break-word; }
+        /* The less needed columns go: what was refused with, and what was paid for */
+        #firecrawl-fetcher #fc-switched .fc-table tr > :nth-child(2), #firecrawl-fetcher #fc-per-watch tr > :nth-child(3) { display: none; }
+        /* The settings table: the name above what it does */
+        #firecrawl-fetcher .fc-env td { display: block; padding-inline-end: 0; }
+        #firecrawl-fetcher .fc-env td + td { border-top: 0; padding-top: 0; }
         #firecrawl-fetcher .fc-hero { padding: 20px 18px 22px; border-radius: 14px; }
         #firecrawl-fetcher .fc-chip, #firecrawl-fetcher .fc-cta { margin-inline-start: 0; }
     }

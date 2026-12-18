@@ -8,7 +8,7 @@ from . import client, usage
 
 
 class fetcher(Fetcher):
-    fetcher_description = 'Firecrawl - for sites that block other browsers'
+    fetcher_description = 'Firecrawl - for tough to fetch web-pages'
     supports_screenshots = True
     supports_xpath_element_data = True
     # Firecrawl has no session to click through, see the README

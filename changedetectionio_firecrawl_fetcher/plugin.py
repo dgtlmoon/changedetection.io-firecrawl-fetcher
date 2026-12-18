@@ -200,7 +200,7 @@ def register_sidebar_items(datastore):
     level = usage.level()
     data = usage.remote()['data'] or {}
     badge = None
-    title = 'Firecrawl - fetch the sites that block other browsers'
+    title = 'Firecrawl - for tough to fetch web-pages'
     if level == 'setup':
         badge, title = 'set up', 'Firecrawl - not set up yet'
     elif level == 'out':
@@ -320,7 +320,7 @@ def watch_list_error_actions(watch, datastore, last_error):
         return None
     return {
         'label': 'Enable Firecrawl',
-        'title': 'Fetch this page through Firecrawl, which gets past most bot protection',
+        'title': 'Fetch this page through Firecrawl, for tough to fetch web-pages',
         'endpoint': 'ui.ui_edit.edit_page',
         'endpoint_args': {'uuid': watch.get('uuid'), '_anchor': 'request', 'attention': 'fetch_backend', 'attention_value': FETCHER_NAME},
         'icon': {'filename': FLAME_FILE, 'group': 'plugin', 'alt': 'Firecrawl'},

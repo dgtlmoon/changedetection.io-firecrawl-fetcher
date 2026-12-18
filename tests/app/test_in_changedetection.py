@@ -205,7 +205,7 @@ def test_a_blocked_watch_offers_firecrawl_as_its_fetch_method(client, firecrawl)
     page = client.get(edit_url).get_data(as_text=True)
     choice = page[page.index(f'value="{FETCHER}"'):]
     choice = choice[:choice.index('</li>')]
-    assert 'firecrawl-flame.svg' in choice and 'Firecrawl - for sites that block other browsers' in choice
+    assert 'firecrawl-flame.svg' in choice and 'Firecrawl - for tough to fetch web-pages' in choice
     assert watch['fetch_backend'] == 'html_requests'
 
     # Chosen and saved there as any other fetch method, the next check goes through Firecrawl
@@ -271,7 +271,7 @@ def test_a_refused_watch_is_switched_to_firecrawl_once_firecrawl_got_the_page(cl
     # The site refuses the plain fetch method, Firecrawl (the fake) gets a page for any address
     watch['url'] = f'{firecrawl.url}/blocked/page'
 
-    # Firecrawl does not get past it either: the watch stays as it is, with the site's error
+    # Firecrawl does not get the page either: the watch stays as it is, with the site's error
     firecrawl.target_status = 403
     check(client, watch)
     assert len(firecrawl.requests) == 1, f'the refused check was tried again through Firecrawl: {watch.get("last_error")!r}'

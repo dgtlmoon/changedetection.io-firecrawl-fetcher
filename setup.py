@@ -2,8 +2,8 @@ from setuptools import find_packages, setup
 
 setup(
     name='changedetection.io-firecrawl-fetcher',
-    version='0.0.2',
-    description='Firecrawl fetcher for changedetection.io: monitor the websites that block other browsers, with screenshots, '
+    version='0.0.3',
+    description='Firecrawl fetcher for changedetection.io: for tough to fetch web-pages, with screenshots, '
                 'the Visual Selector and a usage overview',
     long_description=open('README.md', encoding='utf-8').read(),
     long_description_content_type='text/markdown',
@@ -21,7 +21,7 @@ setup(
     install_requires=[],
     entry_points={'changedetectionio': ['firecrawl_fetcher = changedetectionio_firecrawl_fetcher.plugin']},
     python_requires='>=3.12',
-    keywords='firecrawl, changedetection, website monitoring, bot protection, 403 access denied, web scraping, anti-bot, '
+    keywords='firecrawl, changedetection, website monitoring, 403 access denied, web scraping, '
              'price monitoring, restock alerts',
     classifiers=[
         'Development Status :: 4 - Beta',

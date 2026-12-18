@@ -136,7 +136,7 @@ def tools():
     from changedetectionio.blueprint.mcp.tools import WATCH_ARGUMENT
     return [
         {'name': 'firecrawl_status', 'title': 'Firecrawl credits',
-         'description': "Whether the Firecrawl fetch method (for sites that block other browsers) is set up, how many Firecrawl credits "
+         'description': "Whether the Firecrawl fetch method (for tough to fetch web-pages) is set up, how many Firecrawl credits "
                         "are left, when more come and how many monitors use it. Look here when a monitor's error says it is out of "
                         "Firecrawl credits, or before moving monitors to Firecrawl.",
          'kind': 'read', 'input_schema': {}, 'open_world': True, 'handler': firecrawl_status},
