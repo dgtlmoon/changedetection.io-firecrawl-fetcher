@@ -50,3 +50,16 @@ services:
 
 volumes:
   firecrawl-gateway-mysql:
+
+# On the changedetection.io container, two variables point the fetcher at the gateway; everything else is optional.
+# This goes in the docker-compose.yml of the changedetection.io install (or as one more service above, on this network):
+#
+# services:
+#   changedetection:
+#     image: dgtlmoon/changedetection.io
+#     environment:
+#       EXTRA_PACKAGES: changedetection.io-firecrawl-fetcher
+#       # The gateway instead of api.firecrawl.dev
+#       FIRECRAWL_API_URL: http://firecrawl-gateway        # or http://<host>:8080 from another machine
+#       # This install's own key, never the real Firecrawl key
+#       BILLING_KEY: <name>.<signature>
