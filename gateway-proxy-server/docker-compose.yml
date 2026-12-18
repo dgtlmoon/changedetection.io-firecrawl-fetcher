@@ -6,6 +6,10 @@
 # Installs of changedetection.io reach it at http://firecrawl-gateway/ on the network they share with it:
 # keep it off the public internet.
 
+# The name that Compose took from this folder while it was still called "gateway". Kept, so that a gateway that was
+# started before the folder was renamed finds its MySQL volume (gateway_firecrawl-gateway-mysql) again
+name: gateway
+
 services:
   firecrawl-gateway:
     build: .

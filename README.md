@@ -128,7 +128,7 @@ not monitors. A monitor is moved to Firecrawl with changedetection.io's own `upd
 
 ## The gateway: one Firecrawl account for many installs
 
-Run many installs of changedetection.io and you do not want your Firecrawl key in every one of them. The `gateway/`
+Run many installs of changedetection.io and you do not want your Firecrawl key in every one of them. The `gateway-proxy-server/`
 directory is a small server (Flask, MySQL) that sits between them and Firecrawl:
 
 - **The real key stays in the gateway.** Each install gets its own key, `BILLING_KEY`, which is its name signed by the
@@ -140,10 +140,13 @@ directory is a small server (Flask, MySQL) that sits between them and Firecrawl:
 
 ![The gateway's dashboard: credits this month, credits per day, and each client's checks](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/gateway.webp)
 
+Setting up an install to use it, and the dashboard, are also in [`gateway-proxy-server/README.md`](gateway-proxy-server/README.md),
+with which fetching APIs it can sit in front of and what its ledger is built to survive.
+
 ### Start it
 
 ```bash
-cd gateway
+cd gateway-proxy-server
 cp .env.example .env      # your Firecrawl key, and three secrets: openssl rand -hex 32
 docker compose up -d      # the gateway and its MySQL
 ```
@@ -221,12 +224,12 @@ curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
 | `GET /` | The dashboard: usage, a form to give any client checks, and the failed fetches. `GET /healthz` for health checks. |
 
 Settings: `FIRECRAWL_GATEWAY_DATABASE_URL`, `FIRECRAWL_API_KEY`, `GATEWAY_SIGNING_SECRET` and `GATEWAY_ADMIN_SECRET` are needed.
-The others, with their defaults, are at the top of [`gateway/firecrawl_gateway/__init__.py`](gateway/firecrawl_gateway/__init__.py).
+The others, with their defaults, are at the top of [`gateway-proxy-server/firecrawl_gateway/__init__.py`](gateway-proxy-server/firecrawl_gateway/__init__.py).
 
 ## Tests
 
 ```bash
-pip install -e . -r gateway/requirements.txt pytest
+pip install -e . -r gateway-proxy-server/requirements.txt pytest
 pytest tests/unit tests/gateway          # against a fake Firecrawl, no key needed
 ```
 

@@ -4,7 +4,7 @@
     GET  {FIRECRAWL_API_URL}/v2/team/credit-usage   what is left
 
 Nothing in here knows about changedetection.io, so it is tested on its own. A gateway that answers the same two
-calls can stand in for Firecrawl (see gateway/ in this repository), it may add `manage_url` to its answers: where
+calls can stand in for Firecrawl (see gateway-proxy-server/ in this repository), it may add `manage_url` to its answers: where
 somebody gets more checks.
 """
 import json

@@ -5,7 +5,7 @@ import pytest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', 'gateway'))
+sys.path.insert(0, os.path.join(HERE, '..', 'gateway-proxy-server'))
 
 FIRECRAWL_ENV = ('FIRECRAWL_API_KEY', 'FIRECRAWL_API_URL', 'FIRECRAWL_COUNTRY', 'FIRECRAWL_PROXY', 'FIRECRAWL_WAIT_MS',
                  'FIRECRAWL_FALLBACK_STATUS_CODES', 'BILLING_KEY')

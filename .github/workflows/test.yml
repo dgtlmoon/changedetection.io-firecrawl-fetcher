@@ -72,7 +72,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: pip install . -r gateway/requirements.txt loguru pytest
+      - run: pip install . -r gateway-proxy-server/requirements.txt loguru pytest
       - run: pytest -v -p no:cacheprovider tests/gateway
 
   gateway-image:
@@ -83,12 +83,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Start it from the example docker-compose.yml
-        working-directory: gateway
+        working-directory: gateway-proxy-server
         run: |
           printf 'FIRECRAWL_API_KEY=fc-not-used\nMYSQL_PASSWORD=ci-mysql\nGATEWAY_SIGNING_SECRET=ci-signing\nGATEWAY_ADMIN_SECRET=ci-admin\n' > .env
           docker compose up -d --build --wait --wait-timeout 180
       - name: It answers
-        working-directory: gateway
+        working-directory: gateway-proxy-server
         run: |
           curl -fsS http://127.0.0.1:8080/healthz
           curl -fsS -X PUT -H 'Authorization: Bearer ci-admin' -H 'Content-Type: application/json' -d '{"monthly_checks": 100}' http://127.0.0.1:8080/admin/clients/ci-client
@@ -97,7 +97,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -u any:ci-admin http://127.0.0.1:8080/)" = 200
       - if: failure()
-        working-directory: gateway
+        working-directory: gateway-proxy-server
         run: docker compose logs
 
   package:

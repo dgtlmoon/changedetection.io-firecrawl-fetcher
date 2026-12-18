@@ -3,8 +3,48 @@
 A small server (Flask, MySQL) between many installs of changedetection.io and a page-fetching API. It holds the real
 API key, gives each install its own signed key, and keeps a ledger of the checks each one was given and spent.
 
-How to start it, give an install its checks and how checks are counted is in the [main README](../README.md#the-gateway-one-firecrawl-account-for-many-installs).
-This page is about which fetching APIs it can use, and what the ledger is built to survive.
+## Setting up the Firecrawl fetch method of an install to use it
+
+An install of changedetection.io talks to the gateway with the same plugin as it would to Firecrawl itself,
+[changedetection.io-firecrawl-fetcher](../README.md). Two settings point it here, both environment variables of that
+install:
+
+```yaml
+environment:
+  - EXTRA_PACKAGES=changedetection.io-firecrawl-fetcher
+  # Where the gateway is, as that install reaches it. Without it the plugin talks to api.firecrawl.dev
+  - FIRECRAWL_API_URL=http://firecrawl-gateway
+  # The key the gateway made for this install, in place of a Firecrawl key
+  - BILLING_KEY=blue-otter.3f9c...
+```
+
+| Setting | In an install behind the gateway |
+|---|---|
+| `FIRECRAWL_API_URL` | The gateway's address. With the compose file here that is `http://firecrawl-gateway` on the network they share. |
+| `BILLING_KEY` | Made with `docker compose exec firecrawl-gateway python -m firecrawl_gateway.keys <name>`. One per install. |
+| `FIRECRAWL_API_KEY` | Leave it out. The real key lives only in the gateway, and when both are set the plugin sends this one. |
+
+Nothing else differs: watches choose "Firecrawl" as their fetch method the same way, and the plugin's page shows the
+checks that this install was given by the gateway in place of the credits of a Firecrawl account. The plugin's other
+settings (`FIRECRAWL_COUNTRY`, `FIRECRAWL_WAIT_MS` and so on) work as before and are in the [main README](../README.md#settings).
+
+How to start the gateway, give an install its checks and how checks are counted is in the
+[main README](../README.md#the-gateway-one-firecrawl-account-for-many-installs). The rest of this page is its dashboard,
+which fetching APIs it can use, and what the ledger is built to survive.
+
+## The dashboard
+
+At the gateway's own address in a browser (`http://localhost:8080/` with the compose file here), any user name and
+`GATEWAY_ADMIN_SECRET` as the password.
+
+![The gateway's dashboard: credits this month, credits per day, and each client's checks](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/gateway.webp)
+
+- **This month**: the credits that all installs used together.
+- **Credits per day**, for the last 30 days.
+- **Clients**: each install with the checks it has this month, what it used and what is left, and a form to give one
+  more checks by hand. A client's name opens its own page, with every grant it still can spend and the ones that
+  were taken back.
+- **Fetches that failed**, and how many of them the fetching API may have charged for anyway.
 
 ## Fetching APIs
 
