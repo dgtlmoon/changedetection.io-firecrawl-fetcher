@@ -8,6 +8,7 @@ calls can stand in for Firecrawl (see gateway/ in this repository), it may add `
 somebody gets more checks.
 """
 import json
+import re
 
 from . import config
 
@@ -22,10 +23,12 @@ VIEWPORT = {'width': 1280, 'height': 1024}
 class FirecrawlError(Exception):
     """The API did not give us a page. The message is safe to show: it never has the key in it."""
 
-    def __init__(self, message, status_code=None, manage_url=None):
+    def __init__(self, message, status_code=None, manage_url=None, resets_at=None):
         super().__init__(message)
         self.status_code = status_code
         self.manage_url = manage_url
+        # When more credits come, as the API gave it. Only with a 402 and only when the API knows
+        self.resets_at = resets_at
 
 
 class FirecrawlOutOfChecks(FirecrawlError):
@@ -85,7 +88,16 @@ def _error_from(response):
     manage_url = answer.get('manage_url') or None
     status = response.status_code
     if status == 402:
-        return FirecrawlOutOfChecks(f"No Firecrawl checks left{' - ' + said if said else ''}", status, manage_url)
+        # {"success": false, "code": "insufficient_credits", "requested_credits": 1, "remaining_credits": 0, "resets_at": "...",
+        #  "error": "Insufficient credits to perform this request: ..."}. Our own short text for that one, it is what the
+        # watch shows on every check until there are credits again. Any other 402 (a spend limit of the key) says why itself
+        resets_at = answer.get('resets_at') if isinstance(answer.get('resets_at'), str) else None
+        text = 'Out of Firecrawl credits'
+        if resets_at and re.match(r'\d{4}-\d{2}-\d{2}', resets_at):
+            text += f', more on {resets_at[:10]}'
+        if said and answer.get('code') != 'insufficient_credits':
+            text += f' - {said}'
+        return FirecrawlOutOfChecks(text, status, manage_url, resets_at)
     if status in (401, 403):
         return FirecrawlError(f"Firecrawl did not accept the API key (HTTP {status}){' - ' + said if said else ''}", status, manage_url)
     if status == 429:

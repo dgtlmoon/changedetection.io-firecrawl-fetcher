@@ -93,11 +93,15 @@ A switch on the Firecrawl page, off by default. With it on, a check of any watch
 through Firecrawl straight away. The watch itself is not changed, and each such check uses one Firecrawl check. With
 it off, only the watches that have Firecrawl as their fetch method use it.
 
+**To be implemented:** switching only after two or more 403s or 429s in a row, so that one refused check does not use
+a Firecrawl check. changedetection.io does not keep what its earlier fetches of a watch answered, so this first needs a
+fetch log in changedetection.io itself, as its own pull request there.
+
 ## Good to know
 
-- **When the checks run out**, a watch on Firecrawl shows an error until there are more. It is not quietly fetched
-  another way: the "Access denied" page of the site would be saved as if it were the page, and you would be told about
-  a change that never happened.
+- **When the credits run out**, a watch on Firecrawl keeps being checked and says "Out of Firecrawl credits" as its
+  error, in the watch list too, until there are more. It is not quietly fetched another way: the "Access denied" page
+  of the site would be saved as if it were the page, and you would be told about a change that never happened.
 - **The API key is never shown or logged.** The overview shows its first characters, error messages have it removed.
 - **"Enable Firecrawl" in the watch list** needs a changedetection.io with the `watch_list_error_actions` plugin hook.
   On an older one everything else works, and you choose the fetch method in the watch's settings. It is not offered
@@ -189,7 +193,7 @@ curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
 
 | | |
 |---|---|
-| `POST /v2/scrape`, `GET /v2/team/credit-usage` | For the installs, as Firecrawl's. `402` when an install has no checks left. |
+| `POST /v2/scrape`, `GET /v2/team/credit-usage` | For the installs, as Firecrawl's. `402` when an install has no checks left, with the body Firecrawl gives a team that is out of credits (`code: "insufficient_credits"`, `requested_credits`, `remaining_credits`, `resets_at`), plus `manage_url`. |
 | `PUT /admin/clients/<name>` | `{"monthly_checks", "manage_url", "disabled"}`: make or set. |
 | `GET` / `DELETE /admin/clients/<name>` | Read or remove. The ledger rows stay. |
 | `POST /admin/clients/<name>/grants` | `{"amount", "reference", "comment", "months", "source"}`: give checks once. |

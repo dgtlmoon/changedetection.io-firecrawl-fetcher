@@ -27,6 +27,9 @@ class FakeFirecrawl:
         self.html = PAGE
         self.credits_used = 1
         self.fail_with = None  # (http status, error text)
+        # Nothing left: the 402 that Firecrawl gives, see contract.check_out_of_credits_answer
+        self.out_of_credits = False
+        self.resets_at = '2027-01-01T00:00:00.000Z'
         self.delay = 0
         self.remaining, self.plan = 640, 1000
         self.manage_url = None
@@ -41,6 +44,11 @@ class FakeFirecrawl:
         def unauthorized():
             return request.headers.get('Authorization') != f'Bearer {fake.key}'
 
+        @app.get('/blocked/<path:anything>')
+        def blocked(anything):
+            """Not Firecrawl's: a site that refuses whoever asks it directly, to fetch with another fetch method"""
+            return 'Access denied', 403
+
         @app.post('/v2/scrape')
         def scrape():
             body = request.get_json(silent=True) or {}
@@ -49,6 +57,17 @@ class FakeFirecrawl:
                 time.sleep(fake.delay)
             if unauthorized():
                 return jsonify({'success': False, 'error': 'Unauthorized: Invalid token'}), 401
+            if fake.out_of_credits:
+                answer = {'success': False, 'code': 'insufficient_credits', 'requested_credits': 1, 'remaining_credits': 0,
+                          'error': 'Insufficient credits to perform this request: it can use up to 1 credits and your team has 0 left'
+                                   + (f', with plan credits resetting at {fake.resets_at}' if fake.resets_at else '')
+                                   + '. For more credits, you can upgrade your plan at https://firecrawl.dev/pricing or try changing the '
+                                     'request limit to a lower value.'}
+                if fake.resets_at:
+                    answer['resets_at'] = fake.resets_at
+                if fake.manage_url:
+                    answer['manage_url'] = fake.manage_url
+                return jsonify(answer), 402
             if fake.fail_with:
                 answer = {'success': False, 'error': fake.fail_with[1]}
                 if fake.manage_url:

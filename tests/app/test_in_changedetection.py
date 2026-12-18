@@ -104,12 +104,39 @@ def test_the_sites_own_error_is_the_watchs_error(client, firecrawl):
     assert usage.summary(client.application.config['DATASTORE'].datastore_path)['credits'] == 0, 'a blocked page costs nothing'
 
 
-def test_out_of_checks(client, firecrawl):
-    firecrawl.fail_with, firecrawl.manage_url = (402, 'Payment required'), 'https://billing.example.test/more'
+def test_out_of_credits(client, firecrawl):
+    """Nothing is switched when the credits are gone: the watch keeps being checked with Firecrawl and says why it has
+    nothing new, until there are credits again."""
     watch = add_watch(client)
     check(client, watch)
-    assert 'No Firecrawl checks left' in watch.get('last_error')
+    assert not watch.get('last_error') and watch.history_n == 1
+
+    firecrawl.out_of_credits, firecrawl.manage_url = True, 'https://billing.example.test/more'
+    asked = len(firecrawl.requests)
+    check(client, watch)
+    assert 'Out of Firecrawl credits, more on 2027-01-01' in watch.get('last_error')
     assert firecrawl.key not in watch.get('last_error')
+    # Firecrawl's own long sentence with its pricing link is not what the watch shows
+    assert 'firecrawl.dev/pricing' not in watch.get('last_error')
+
+    # On the watch overview, where it is looked for first
+    overview = client.get(url_for('watchlist.index')).get_data(as_text=True)
+    assert 'Out of Firecrawl credits, more on 2027-01-01' in overview
+
+    # Still Firecrawl on the next check, no other fetcher took over and no snapshot was made of something else
+    check(client, watch)
+    assert len(firecrawl.requests) == asked + 2, 'every check still asks Firecrawl'
+    assert watch['fetch_backend'] == FETCHER and watch.history_n == 1
+    assert 'Out of Firecrawl credits' in watch.get('last_error')
+
+    # Credits again: the next check works and the error is gone
+    firecrawl.out_of_credits, firecrawl.html = False, '<html><body><h1>Something new</h1></body></html>'
+    check(client, watch)
+    assert not watch.get('last_error') and watch.history_n == 2
+    assert 'Out of Firecrawl credits' not in client.get(url_for('watchlist.index')).get_data(as_text=True)
+
+    firecrawl.out_of_credits = True
+    check(client, watch)
 
     sidebar = client.get(url_for('watchlist.index')).get_data(as_text=True)
     assert 'title="Firecrawl - no checks left"' in sidebar and '<span class="action-badge">0 left</span>' in sidebar
@@ -124,9 +151,10 @@ def test_the_error_is_on_the_watch_also_when_firecrawl_came_from_the_system_defa
     datastore.data['settings']['application']['fetch_backend'] = FETCHER
     try:
         watch = add_watch(client, backend='system')
-        firecrawl.fail_with = (402, 'Payment required')
+        firecrawl.out_of_credits = True
         check(client, watch)
-        assert 'No Firecrawl checks left' in watch.get('last_error')
+        assert 'Out of Firecrawl credits' in watch.get('last_error')
+        firecrawl.out_of_credits = False
         firecrawl.fail_with = (500, 'Scrape failed')
         check(client, watch)
         assert 'Firecrawl' in watch.get('last_error') and 'Scrape failed' in watch.get('last_error')
@@ -219,3 +247,39 @@ def test_fallback_is_off_until_asked_for(client, firecrawl, firecrawl_env):
     firecrawl_env.setenv('FIRECRAWL_FALLBACK_STATUS_CODES', '403,429')
     client.post(url_for('firecrawl_fetcher.save_settings'), data={}, follow_redirects=True)
     assert ask(blocked) is None
+
+
+def test_a_refused_watch_is_switched_to_firecrawl_once_firecrawl_got_the_page(client, firecrawl):
+    datastore = client.application.config['DATASTORE']
+    client.post(url_for('firecrawl_fetcher.save_settings'), data={'auto_when_blocked': 'y'})
+    watch = add_watch(client, backend='html_requests')
+    # The site refuses the plain fetch method, Firecrawl (the fake) gets a page for any address
+    watch['url'] = f'{firecrawl.url}/blocked/page'
+
+    # Firecrawl does not get past it either: the watch stays as it is, with the site's error
+    firecrawl.target_status = 403
+    check(client, watch)
+    assert len(firecrawl.requests) == 1, f'the refused check was tried again through Firecrawl: {watch.get("last_error")!r}'
+    assert watch['fetch_backend'] == 'html_requests' and '403' in watch.get('last_error')
+    assert 'id="fc-switched"' not in client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+
+    # Firecrawl gets the page: the watch is switched, and the page says so
+    firecrawl.target_status = 200
+    check(client, watch)
+    assert watch['fetch_backend'] == FETCHER and not watch.get('last_error')
+    page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+    assert 'id="fc-switched"' in page and f"/edit/{watch['uuid']}#request" in page
+    before = len(firecrawl.requests)
+    check(client, watch)
+    assert len(firecrawl.requests) == before + 1, 'the next check goes straight to Firecrawl'
+
+    # Undo
+    answer = client.post(url_for('firecrawl_fetcher.switch_back', uuid=watch['uuid']), follow_redirects=True).get_data(as_text=True)
+    assert watch['fetch_backend'] == 'html_requests' and 'id="fc-switched"' not in answer
+    assert client.post(url_for('firecrawl_fetcher.switch_back', uuid=watch['uuid'])).status_code == 404
+
+    # A watch that is on Firecrawl by its own setting has nothing taken over, nothing is listed for it
+    own = add_watch(client)
+    check(client, own)
+    assert plugin.took_over_done(own['uuid'], got_the_page=True) is False
+    assert not (plugin.settings.load(datastore.datastore_path).get('switched') or [])

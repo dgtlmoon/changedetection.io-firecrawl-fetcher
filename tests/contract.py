@@ -26,3 +26,16 @@ def check_usage_answer(answer):
     assert isinstance(data['remainingCredits'], (int, float))
     assert 'planCredits' in data
     assert 'billingPeriodEnd' in data
+
+
+def check_out_of_credits_answer(answer):
+    """The 402 of a scrape when nothing is left. From Firecrawl's own code (apps/api, checkCreditsMiddleware, since
+    November 2026), a free account cannot be emptied on purpose to see it live."""
+    assert answer['success'] is False
+    assert answer['code'] == 'insufficient_credits'
+    assert isinstance(answer['requested_credits'], int) and answer['requested_credits'] >= 1
+    assert isinstance(answer['remaining_credits'], int)
+    assert answer['error'].startswith('Insufficient credits to perform this request: it can use up to ')
+    # Only there when it is known when more comes
+    if 'resets_at' in answer:
+        assert answer['resets_at'][:4].isdigit() and answer['resets_at'].endswith('Z')

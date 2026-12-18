@@ -4,7 +4,7 @@ import os
 import threading
 
 import pytest
-from contract import check_scrape_answer, check_usage_answer
+from contract import check_out_of_credits_answer, check_scrape_answer, check_usage_answer
 
 from firecrawl_gateway import create_app, keys
 
@@ -105,7 +105,12 @@ def test_no_checks_left_is_a_402_with_the_link(http, fake):
     assert http.post('/v2/scrape', json=SCRAPE, headers=key_of('blue-otter')).status_code == 200
     answer = http.post('/v2/scrape', json=SCRAPE, headers=key_of('blue-otter'))
     assert answer.status_code == 402
-    assert answer.json == {'success': False, 'error': 'No checks left', 'manage_url': 'https://billing.example.test/blue-otter'}
+    # In Firecrawl's own words for it, so what reads Firecrawl's 402 reads ours
+    check_out_of_credits_answer(answer.json)
+    assert answer.json['requested_credits'] == 1 and answer.json['remaining_credits'] == 0
+    assert answer.json['manage_url'] == 'https://billing.example.test/blue-otter'
+    # Given 1 a month: the next ones come with the next month
+    assert answer.json['resets_at'].endswith('-01T00:00:00.000Z') and answer.json['resets_at'] in answer.json['error']
     assert len(fake.requests) == 1, 'nothing was sent to Firecrawl'
     usage = http.get('/v2/team/credit-usage', headers=key_of('blue-otter')).json['data']
     assert usage['remainingCredits'] == 0 and usage['manage_url'] == 'https://billing.example.test/blue-otter'

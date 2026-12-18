@@ -38,6 +38,8 @@ def test_a_check_and_then_running_out(through_gateway, fake):
     with pytest.raises(client.FirecrawlOutOfChecks) as e:
         client.scrape(body)
     assert e.value.manage_url == 'https://billing.example.test/blue-otter'
+    # The same words as with Firecrawl itself, the gateway answers in Firecrawl's shape
+    assert str(e.value) == f'Out of Firecrawl credits, more on {e.value.resets_at[:10]}' and e.value.resets_at.endswith('-01T00:00:00.000Z')
     assert len(fake.requests) == 1
 
     usage.refresh()

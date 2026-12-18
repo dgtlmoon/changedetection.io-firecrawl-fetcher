@@ -1,6 +1,6 @@
 """The two calls to the Firecrawl API, against the fake. Without changedetection.io."""
 import pytest
-from contract import check_scrape_answer
+from contract import check_out_of_credits_answer, check_scrape_answer
 
 from changedetectionio_firecrawl_fetcher import client, config
 
@@ -58,13 +58,38 @@ def test_a_blocked_site_is_free_and_keeps_its_status(firecrawl_env, fake):
     assert page['xpath_data'] is None and page['instock_data'] is None
 
 
-def test_out_of_checks_says_where_to_get_more(firecrawl_env, fake):
-    fake.fail_with, fake.manage_url = (402, 'Payment required'), 'https://billing.example.test/more'
+def test_out_of_credits_says_so_and_where_to_get_more(firecrawl_env, fake):
+    """Firecrawl's own 402 for a team with nothing left, and what a gateway may add to it"""
+    fake.out_of_credits, fake.manage_url = True, 'https://billing.example.test/more'
     with pytest.raises(client.FirecrawlOutOfChecks) as e:
         client.scrape(client.build_scrape_request('https://example.test/'))
     assert e.value.status_code == 402
     assert e.value.manage_url == 'https://billing.example.test/more'
-    assert 'No Firecrawl checks left' in str(e.value)
+    assert e.value.resets_at == '2027-01-01T00:00:00.000Z'
+    # Short: it is on the watch after every check. Firecrawl's long sentence with its pricing link is left out
+    assert str(e.value) == 'Out of Firecrawl credits, more on 2027-01-01'
+
+    fake.resets_at = None
+    with pytest.raises(client.FirecrawlOutOfChecks) as e:
+        client.scrape(client.build_scrape_request('https://example.test/'))
+    assert str(e.value) == 'Out of Firecrawl credits' and e.value.resets_at is None
+
+
+def test_another_402_says_why_itself(firecrawl_env, fake):
+    """A 402 that is not the team's balance (the spend limit of one key), or one from before the answer had a code"""
+    fake.fail_with = (402, 'This API key has reached its spend limit')
+    with pytest.raises(client.FirecrawlOutOfChecks) as e:
+        client.scrape(client.build_scrape_request('https://example.test/'))
+    assert str(e.value) == 'Out of Firecrawl credits - This API key has reached its spend limit'
+
+
+def test_the_fake_runs_out_the_way_firecrawl_does(fake):
+    import requests
+
+    fake.out_of_credits = True
+    answer = requests.post(fake.url + '/v2/scrape', json={'url': 'https://example.test/'}, headers={'Authorization': f'Bearer {fake.key}'}, timeout=10)
+    assert answer.status_code == 402
+    check_out_of_credits_answer(answer.json())
 
 
 @pytest.mark.parametrize('status, said', [(401, 'did not accept the API key'), (429, 'busy or rate limited'), (500, 'answered HTTP 500')])

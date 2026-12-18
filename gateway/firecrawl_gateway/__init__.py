@@ -117,6 +117,25 @@ def create_app(settings=None):
     def refuse(status, message, **more):
         return jsonify({'success': False, 'error': message, **more}), status
 
+    def refuse_out_of_credits(client, left, now):
+        """The 402 that Firecrawl itself gives when a team has nothing left (code, requested_credits, remaining_credits,
+        resets_at and its sentence), so a client written for Firecrawl reads ours the same. `manage_url` is ours."""
+        left = max(0, int(left))
+        # More comes by itself only when this client is given checks every month
+        resets_at = None
+        if free_checks or client['monthly_checks']:
+            resets_at = month_of(now)[1].strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        answer = {
+            'success': False, 'code': 'insufficient_credits', 'requested_credits': 1, 'remaining_credits': left,
+            'error': f'Insufficient credits to perform this request: it can use up to 1 credits and this key has {left} left'
+                     + (f', with more given at {resets_at}' if resets_at else '') + '.',
+        }
+        if resets_at:
+            answer['resets_at'] = resets_at
+        if client['manage_url']:
+            answer['manage_url'] = client['manage_url']
+        return jsonify(answer), 402
+
     def bearer():
         value = request.headers.get('Authorization', '')
         return value[7:].strip() if value[:7].lower() == 'bearer ' else ''
@@ -187,8 +206,9 @@ def create_app(settings=None):
             mine = in_flight.get(name, 0)
             ensure(client, now)
             # What is with Firecrawl right now will be paid for too
-            if store.balance(name, now)['left'] - mine <= 0:
-                return refuse(402, 'No checks left', manage_url=client['manage_url'])
+            left = store.balance(name, now)['left']
+            if left - mine <= 0:
+                return refuse_out_of_credits(client, left - mine, now)
             if mine >= max_per_client:
                 answer = refuse(429, f'Already fetching {mine} pages for this key, try again shortly')
                 answer[0].headers['Retry-After'] = '5'
