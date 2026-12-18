@@ -99,6 +99,18 @@ watches that have Firecrawl as their fetch method use it.
 a Firecrawl check. changedetection.io does not keep what its earlier fetches of a watch answered, so this first needs a
 fetch log in changedetection.io itself, as its own pull request there.
 
+## For an assistant (MCP)
+
+With changedetection.io's MCP server switched on, the plugin adds two tools to it. Both only read.
+
+| Tool | What it answers |
+|---|---|
+| `firecrawl_status` | Is Firecrawl set up, how many credits are left, when more come, and how many monitors use it. |
+| `firecrawl_usage` | Which monitors used how many credits, per monitor and per day, and how long what is left lasts at the rate of the last week. `watch` for one monitor, `days` to look further back (up to 60). |
+
+There is no tool that fetches a page through Firecrawl: an assistant could spend your credits on addresses that are
+not monitors. A monitor is moved to Firecrawl with changedetection.io's own `update_watch` tool.
+
 ## Good to know
 
 - **When the credits run out**, a watch on Firecrawl keeps being checked and says "Out of Firecrawl credits" as its

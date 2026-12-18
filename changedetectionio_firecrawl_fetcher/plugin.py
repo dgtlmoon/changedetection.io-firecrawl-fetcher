@@ -199,6 +199,13 @@ def fetcher_status_icon(fetcher_name):
 
 
 @hookimpl
+def register_mcp_tools():
+    """firecrawl_status and firecrawl_usage, see mcp_tools.py. A changedetection.io without this hook never asks."""
+    from . import mcp_tools
+    return mcp_tools.tools()
+
+
+@hookimpl
 def plugin_static_path():
     return os.path.join(os.path.dirname(__file__), 'static')
 
