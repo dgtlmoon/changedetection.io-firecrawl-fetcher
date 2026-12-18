@@ -22,7 +22,7 @@ and a dashboard at / for a browser (any user name, the admin secret as the passw
 
 Settings, all environment variables:
 
-    FIRECRAWL_GATEWAY_DATABASE_URL      needed, e.g. mysql+pymysql://user:password@mysql/firecrawl_gateway
+    FIRECRAWL_GATEWAY_DATABASE_URL      needed, e.g. mysql+pymysql://user:password@mysql_firecrawl/firecrawl_gateway
     FIRECRAWL_API_KEY                   needed, the real key
     GATEWAY_SIGNING_SECRET              needed, billing keys are signed with it
     GATEWAY_ADMIN_SECRET                needed, for /admin

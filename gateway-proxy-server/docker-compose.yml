@@ -15,10 +15,10 @@ services:
     build: .
     restart: unless-stopped
     depends_on:
-      mysql:
+      mysql_firecrawl:
         condition: service_healthy
     environment:
-      FIRECRAWL_GATEWAY_DATABASE_URL: mysql+pymysql://gateway:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@mysql/firecrawl_gateway?charset=utf8mb4
+      FIRECRAWL_GATEWAY_DATABASE_URL: mysql+pymysql://gateway:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@mysql_firecrawl/firecrawl_gateway?charset=utf8mb4
       # The real key, it never leaves this container
       FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:?set FIRECRAWL_API_KEY in .env}
       # Billing keys are signed with this: the same value goes to whatever makes the keys
@@ -32,7 +32,7 @@ services:
       # Only this machine. Take the line out when the installs are on the same Docker network
       - "127.0.0.1:${GATEWAY_PORT:-8080}:80"
 
-  mysql:
+  mysql_firecrawl:
     image: mysql:8.4
     restart: unless-stopped
     environment:
