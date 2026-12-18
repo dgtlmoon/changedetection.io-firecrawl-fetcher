@@ -13,28 +13,28 @@ that stays so whatever is behind it.
 
 ### Supported now
 
-| API | Page HTML | Screenshot | Runs our scripts and returns their values |
+| API | Page HTML | Screenshot | Visual Selector |
 |---|---|---|---|
 | [Firecrawl](https://www.firecrawl.dev) | yes | yes, full page | yes |
 
-"Runs our scripts" matters more than it looks. changedetection.io's Visual Selector and its restock and price
-detection work by running a script in the page that returns the position of every element. An API that cannot run a
-script and hand back what it returned can still serve plain text watches, and nothing more. Firecrawl does all three
-in one call for one credit, which is why it is the first one.
+**Visual Selector** means: the API can run a script of ours in the page and give back what it returned.
+changedetection.io's Visual Selector, and its restock and price detection, need that: a script in the page reports
+where every element is. An API without it can still serve plain text watches, and nothing more. Firecrawl does all
+three in one call for one credit, which is why it is the first one.
 
 ### Planned: more than one, tried in order
 
 The gateway will get a list of providers that are tried in the order you set: the first one that is configured gets
 the request, the next one gets it when that fails or the site still refuses. Each provider is one Python class built
 on a shared abstract base class (`ApiFetcher`), which says what it can do (screenshot, scripts, country), so a watch
-that needs scripts is never sent to a provider that cannot run them. Each spent check will record which API served it.
+that needs the Visual Selector is never sent to a provider that cannot do it. Each spent check will record which API served it.
 
 ### Could be added
 
 Read from each company's public documentation in December 2026, not tried with a real key. Prices and features of
 these services change, check before building.
 
-| API | Page HTML | Screenshot | Runs our scripts and returns their values | Note |
+| API | Page HTML | Screenshot | Visual Selector | Note |
 |---|---|---|---|---|
 | [Bright Data Web Unlocker](https://docs.brightdata.com/products/web-unlocker/introduction) | yes | yes (`data_format: screenshot`) | no, its API has no field for it | Plain text watches only. Their Scraping Browser is a remote Chrome and could, as a much larger integration |
 | [ScrapingBee](https://www.scrapingbee.com/documentation/) | yes | yes, full page | yes (`js_scenario` with `evaluate`, values in `evaluate_results`) | The closest match to what Firecrawl gives |
