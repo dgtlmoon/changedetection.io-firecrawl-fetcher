@@ -15,6 +15,10 @@
 </p>
 
 <p align="center">
+  <a href="https://firecrawl.link/leigh"><b>New to Firecrawl? Get 10% off your first purchase with this link.</b></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher/actions/workflows/test.yml"><img src="https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="https://pypi.org/project/changedetection.io-firecrawl-fetcher/"><img src="https://img.shields.io/pypi/v/changedetection.io-firecrawl-fetcher?color=FA5D19" alt="PyPI"></a>
   <img src="https://img.shields.io/badge/licence-Apache--2.0-262626" alt="Apache-2.0">
