@@ -254,6 +254,7 @@ curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
 | `DELETE /admin/clients/<name>/grants/<id>` | `{"comment"}`: take a grant back after a refund or chargeback. What is left of it can no longer be spent, what was spent stays spent. Also a button on the dashboard, on the client's page. |
 | `GET /admin/clients`, `GET /admin/stats` | Everybody, and the month's totals to compare with Firecrawl's own. |
 | `GET /admin/fetch-errors` | Every fetch that did not end with a page, the newest first. `?maybe_charged=1`: the ones Firecrawl may have charged for although no answer arrived. |
+| `GET /admin/repeat-fetches` | The addresses that were fetched and paid for again within 5 minutes, over the last 30 days: how often, and the credits it cost. |
 | `GET /` | The dashboard: usage, a form to give any client checks, and the failed fetches. `GET /healthz` for health checks. |
 
 Settings: `FIRECRAWL_GATEWAY_DATABASE_URL`, `FIRECRAWL_API_KEY`, `GATEWAY_SIGNING_SECRET` and `GATEWAY_ADMIN_SECRET` are needed.

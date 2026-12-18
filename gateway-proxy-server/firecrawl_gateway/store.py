@@ -141,6 +141,22 @@ cancelled = Table(
     **_mysql,
 )
 
+# A page that was fetched and paid for again within a few minutes of the last time: what a cache would have saved.
+# Only the repeats are written, not every fetch, so this stays short
+repeat_fetches = Table(
+    'firecrawl_gateway_repeat_fetch_log', metadata,
+    Column('id', _id, primary_key=True, autoincrement=True),
+    Column('at', DateTime, nullable=False),
+    _client_fk(),
+    Column('url', String(512), nullable=False),
+    Column('seconds_since', Integer, nullable=False),
+    Column('credits', Integer, nullable=False),
+    # False: the fetch before it was another client's
+    Column('same_client', Boolean, nullable=False, default=True),
+    Index('firecrawl_gateway_repeat_fetch_log_at', 'at'),
+    **_mysql,
+)
+
 # Every fetch that did not end with a page: what happened, for whom, and whether it may have cost a credit anyway
 fetch_errors = Table(
     'firecrawl_gateway_fetch_error_log', metadata,
@@ -205,6 +221,7 @@ class Store:
                 connection.execute('PRAGMA foreign_keys=ON')
         metadata.create_all(self.engine)
         self._errors_pruned = None
+        self._repeats_pruned = None
         # name -> id. Ids never change and rows are never deleted, so this is always right
         self._ids = {}
         self._ids_lock = threading.Lock()
@@ -448,6 +465,37 @@ class Store:
                 usages.c.at >= start, usages.c.at < end).group_by(day)).all()
         # MySQL gives a date, SQLite a string
         return {str(when): int(credits) for when, credits in rows}
+
+    # Pages fetched again
+
+    def log_repeat_fetch(self, name, url, seconds_since, credits, same_client, keep_days=90):
+        """Never raises: this is a report, a fetch that was paid for must not fail on it."""
+        now = utcnow()
+        try:
+            client_id = self.client_id(name)
+            with self.engine.begin() as connection:
+                connection.execute(insert(repeat_fetches).values(
+                    at=now, client_id=client_id, url=str(url)[:512], seconds_since=int(seconds_since), credits=int(credits),
+                    same_client=bool(same_client)))
+                if keep_days and self._repeats_pruned != now.date():
+                    self._repeats_pruned = now.date()
+                    connection.execute(delete(repeat_fetches).where(repeat_fetches.c.at < now - timedelta(days=keep_days)))
+        except Exception:
+            logging.getLogger('firecrawl_gateway').exception('The repeat fetch log could not be written')
+
+    def repeat_fetches(self, start, end, limit=15):
+        """{'times', 'credits', 'other_client': how many came from another client than the first fetch,
+        'urls': the addresses fetched again most, each {'url', 'times', 'credits', 'last'}} between start and end"""
+        within = (repeat_fetches.c.at >= start, repeat_fetches.c.at < end)
+        times = func.count().label('times')
+        with self.engine.connect() as connection:
+            total = connection.execute(select(func.count(), func.coalesce(func.sum(repeat_fetches.c.credits), 0)).where(*within)).one()
+            other = connection.execute(select(func.count()).where(*within, repeat_fetches.c.same_client == False)).scalar()  # noqa: E712
+            urls = connection.execute(
+                select(repeat_fetches.c.url, times, func.sum(repeat_fetches.c.credits).label('credits'), func.max(repeat_fetches.c.at).label('last'))
+                .where(*within).group_by(repeat_fetches.c.url).order_by(times.desc(), func.max(repeat_fetches.c.at).desc()).limit(limit)).mappings().all()
+        return {'times': int(total[0]), 'credits': int(total[1]), 'other_client': int(other or 0),
+                'urls': [{'url': u['url'], 'times': int(u['times']), 'credits': int(u['credits'] or 0), 'last': u['last']} for u in urls]}
 
     # The fetch error log
 

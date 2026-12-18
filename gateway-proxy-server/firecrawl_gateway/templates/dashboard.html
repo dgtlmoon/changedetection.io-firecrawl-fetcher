@@ -122,7 +122,31 @@
         {% endif %}
     </section>
 
-    <footer>This page reloads every minute. The same numbers as JSON: /admin/stats, /admin/clients and /admin/fetch-errors.</footer>
+    <section class="rise" style="--i: 5" id="repeats">
+        <h2>Same page fetched again within {{ repeat_minutes }} minutes <small>{{ number(repeats.times) }} in the last 30 days</small></h2>
+        {% if repeats.times %}
+        <div class="note">{{ number(repeats.credits) }} of {{ number(credits_30_days) }} credits in the last 30 days{% if credits_30_days %} ({{ '%.1f'|format(repeats.credits / credits_30_days * 100) }}%){% endif %} paid for a page that was fetched less than {{ repeat_minutes }} minutes before: about what a cache would save. {{ number(repeats.other_client) }} of the {{ number(repeats.times) }} came from another client than the fetch before.</div>
+        <div class="sheet">
+            <table>
+                <thead><tr><th>Address</th><th class="num">Times</th><th class="num hide-narrow">Credits</th><th class="num hide-narrow">Last (UTC)</th></tr></thead>
+                <tbody>
+                {% for u in repeats.urls %}
+                    <tr>
+                        <td class="name" title="{{ u.url }}">{{ u.url|truncate(90, True) }}</td>
+                        <td class="num">{{ number(u.times) }}</td>
+                        <td class="num hide-narrow">{{ number(u.credits) }}</td>
+                        <td class="num hide-narrow">{{ u.last.strftime('%d %b %H:%M') }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="sheet empty">None. A page that is fetched and paid for again within {{ repeat_minutes }} minutes is written here, to show what a cache would save.</div>
+        {% endif %}
+    </section>
+
+    <footer>This page reloads every minute. The same numbers as JSON: /admin/stats, /admin/clients, /admin/fetch-errors and /admin/repeat-fetches.</footer>
 </main>
 <script>
     (function () {

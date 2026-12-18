@@ -224,6 +224,29 @@ def test_stats_and_dashboard(http, fake):
     assert fake.key not in html and SIGNING not in html
 
 
+def test_a_page_fetched_again_within_five_minutes_is_reported(http, fake):
+    add(http, 'blue-otter', 10)
+    add(http, 'red-fox', 10)
+    other = dict(SCRAPE, url='https://example.test/another-page')
+    http.post('/v2/scrape', json=SCRAPE, headers=key_of('blue-otter'))
+    http.post('/v2/scrape', json=other, headers=key_of('blue-otter'))
+    report = http.get('/admin/repeat-fetches', headers=ADMIN).json
+    assert report['times'] == 0 and report['urls'] == [] and report['within_seconds'] == 300
+
+    http.post('/v2/scrape', json=SCRAPE, headers=key_of('blue-otter'))
+    http.post('/v2/scrape', json=SCRAPE, headers=key_of('red-fox'))
+    report = http.get('/admin/repeat-fetches', headers=ADMIN).json
+    assert (report['times'], report['credits'], report['other_client']) == (2, 2, 1)
+    assert [(u['url'], u['times'], u['credits']) for u in report['urls']] == [(SCRAPE['url'], 2, 2)]
+    # Every one of them was still fetched and paid for: this only reports
+    assert http.get('/admin/stats', headers=ADMIN).json['credits_this_month'] == 4
+
+    login = {'Authorization': 'Basic ' + base64.b64encode(b'anyone:admin-secret-for-tests').decode()}
+    html = http.get('/', headers=login).get_data(as_text=True).split('id="repeats"')[1]
+    assert '2 of 4 credits' in html and '(50.0%)' in html and SCRAPE['url'] in html
+    assert http.get('/admin/repeat-fetches').status_code in (401, 403)
+
+
 def test_only_these_calls_exist(http):
     assert http.get('/healthz').status_code == 200
     for path in ('/v2/crawl', '/v2/search', '/v2/agent', '/v1/scrape', '/v2/team/credit-usage/historical'):

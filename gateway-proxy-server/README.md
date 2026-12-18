@@ -45,6 +45,10 @@ At the gateway's own address in a browser (`http://localhost:8080/` with the com
   more checks by hand. A client's name opens its own page, with every grant it still can spend and the ones that
   were taken back.
 - **Fetches that failed**, and how many of them the fetching API may have charged for anyway.
+- **Same page fetched again within 5 minutes**: the addresses that were fetched and paid for twice in that time, how
+  many credits that was and its share of all credits in the last 30 days. Nothing is cached, this is the number to
+  decide whether a cache would be worth it. Only the repeats are written down (`firecrawl_gateway_repeat_fetch_log`,
+  kept 90 days); the last 5 minutes of addresses are held in memory, so a restart forgets them.
 
 ## Fetching APIs
 

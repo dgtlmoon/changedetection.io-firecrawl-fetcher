@@ -86,6 +86,9 @@ def _iso(moment):
     return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+# The same address fetched again within this long is written to the repeat fetch log: what a cache would have saved
+REPEAT_WITHIN_SECONDS = 300
+
 def create_app(settings=None):
     """settings: a dict used instead of the environment (tests)."""
     # Here and not at the top: "python -m firecrawl_gateway.keys" imports this package first, and Python warns when
@@ -117,6 +120,23 @@ def create_app(settings=None):
     lock = threading.Lock()
     # client name -> scrapes of that client that are with Firecrawl right now
     in_flight = {}
+    # address -> (when it was last fetched and paid for, for whom). In memory: one process, and a few minutes of it
+    recently_fetched = {}
+
+    def seen_before(url, name):
+        """Call with the lock held, after a fetch was paid for. {'seconds', 'same_client'} when this address was
+        fetched within the last REPEAT_WITHIN_SECONDS, else None."""
+        if not url:
+            return None
+        now = time.monotonic()
+        if len(recently_fetched) > 20000:
+            for old in [u for u, (at, _) in recently_fetched.items() if now - at > REPEAT_WITHIN_SECONDS]:
+                del recently_fetched[old]
+        before = recently_fetched.get(url)
+        recently_fetched[url] = (now, name)
+        if before and now - before[0] <= REPEAT_WITHIN_SECONDS:
+            return {'seconds': now - before[0], 'same_client': before[1] == name}
+        return None
 
     def refuse(status, message, **more):
         return jsonify({'success': False, 'error': message, **more}), status
@@ -267,6 +287,9 @@ def create_app(settings=None):
                     # Asked before midnight of the last day, answered after: the new month's checks are there to take from
                     ensure(client, utcnow())
                     store.spend(name, credits, now=utcnow(), target_status=target_status, duration_ms=duration_ms)
+                    again = seen_before(body.get('url'), name)
+                if again:
+                    store.log_repeat_fetch(name, body.get('url'), again['seconds'], credits, again['same_client'])
                 logger.info('scrape for %s: %s credits, site answered %s, %s ms', name, credits, target_status, duration_ms)
             else:
                 if isinstance(answer_json.get('error'), str):
@@ -409,6 +432,17 @@ def create_app(settings=None):
             'disabled': bool(c['disabled']), 'used_this_month': used.get(c['name'], {}).get('credits', 0),
             'given': balances.get(c['name'], {}).get('given', 0), 'remaining': balances.get(c['name'], {}).get('left', 0),
         } for c in known]})
+
+    @app.get('/admin/repeat-fetches')
+    def admin_repeat_fetches():
+        """The addresses fetched and paid for again within REPEAT_WITHIN_SECONDS, over the last 30 days"""
+        if not is_admin():
+            return refuse(401, 'Unauthorized')
+        now = utcnow()
+        report = store.repeat_fetches(now - timedelta(days=30), now + timedelta(seconds=1), limit=100)
+        for u in report['urls']:
+            u['last'] = u['last'].isoformat()
+        return jsonify({'within_seconds': REPEAT_WITHIN_SECONDS, 'days': 30, **report})
 
     @app.get('/admin/fetch-errors')
     def admin_fetch_errors():
@@ -563,6 +597,8 @@ def create_app(settings=None):
             allowance=sum(r['allowance'] for r in rows), active=sum(1 for r in rows if r['used']),
             fetching_now=sum(fetching.values()), max_concurrent=max_concurrent, upstream=upstream.split('://', 1)[-1],
             problems=store.fetch_errors(15), problem_counts=store.fetch_error_counts(start, end),
+            repeats=store.repeat_fetches(now - timedelta(days=30), now + timedelta(seconds=1)), repeat_minutes=REPEAT_WITHIN_SECONDS // 60,
+            credits_30_days=sum(d['credits'] for d in days),
             free_checks=free_checks,
             form_token=form_token, form_reference=f'dashboard:{uuid.uuid4().hex}', paid_months=paid_months,
             done=request.args.get('done', '')[:200], error=request.args.get('error', '')[:200],
