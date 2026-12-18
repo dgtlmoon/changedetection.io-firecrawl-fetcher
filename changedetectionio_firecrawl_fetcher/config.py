@@ -33,9 +33,8 @@ def is_default_api():
 
 
 def signup_url():
-    """Not through a gateway or a self-hosted Firecrawl: there a key from firecrawl.dev is of no use, and whoever runs
-    it says where more checks come from."""
-    return SIGNUP_URL if is_default_api() else FIRECRAWL_SITE
+    """Every link to Firecrawl on the plugin's pages."""
+    return SIGNUP_URL
 
 
 def is_configured():

@@ -58,13 +58,14 @@ def test_without_a_key_the_overview_says_what_to_set(client, live_server, firecr
     assert 'id="fc-setup"' in html
     assert '<code>FIRECRAWL_API_KEY</code><span class="fc-tag">needed</span>' in html
     assert 'FIRECRAWL_FALLBACK_STATUS_CODES' in html
-    # Pointed at something other than Firecrawl itself (here the fake, otherwise a gateway): no referral link
-    assert 'firecrawl.link' not in html and 'referral links' not in html
-    # Straight to Firecrawl: "Get a Firecrawl key" is the project's referral link, and the page says so
-    firecrawl_env.delenv('FIRECRAWL_API_URL', raising=False)
-    direct = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
-    assert 'href="https://firecrawl.link/leigh" target="_blank" rel="noopener">Get a Firecrawl key</a>' in direct
-    assert 'The links to Firecrawl are referral links' in direct
+    # Every link to Firecrawl is the project's referral link, and the page says so
+    for page in (html, None):
+        if page is None:
+            firecrawl_env.delenv('FIRECRAWL_API_URL', raising=False)
+            page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+        assert 'href="https://firecrawl.link/leigh" target="_blank" rel="noopener">Get a Firecrawl key</a>' in page
+        assert 'href="https://firecrawl.link/leigh" target="_blank" rel="noopener">firecrawl.dev</a>' in page
+        assert 'The links to Firecrawl are referral links' in page and 'www.firecrawl.dev' not in page
     # And the sidebar says so on every page
     sidebar = client.get(url_for('watchlist.index')).get_data(as_text=True)
     assert 'title="Firecrawl - not set up yet"' in sidebar and '<span class="action-badge">set up</span>' in sidebar
@@ -101,6 +102,12 @@ def test_a_check_through_firecrawl(client, firecrawl):
     assert 'id="fc-checks-30">1<' in html
     assert url_for('ui.ui_edit.edit_page', uuid=watch['uuid']) in html.split('id="fc-per-watch"')[1]
     assert firecrawl.key not in html
+    # Connected: a dot that says so, not where to or with which key (the fake is not Firecrawl itself, so a gateway)
+    chip = html.split('id="fc-connection"')[1].split('</span>\n')[0]
+    assert 'title="Firecrawl GATEWAY connected"' in chip and 'is-ok' in chip
+    assert firecrawl.url.split('//')[1] not in html and '••••' not in html
+    # Set up through a gateway: no link to Firecrawl on the page, so nothing is said about referral links
+    assert 'firecrawl.link' not in html and 'www.firecrawl.dev' not in html and 'referral links' not in html
 
 
 def test_the_sites_own_error_is_the_watchs_error(client, firecrawl):

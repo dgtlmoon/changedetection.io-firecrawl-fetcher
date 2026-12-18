@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 
 setup(
     name='changedetection.io-firecrawl-fetcher',
-    version='0.0.1',
+    version='0.0.2',
     description='Firecrawl fetcher for changedetection.io: monitor the websites that block other browsers, with screenshots, '
                 'the Visual Selector and a usage overview',
     long_description=open('README.md', encoding='utf-8').read(),

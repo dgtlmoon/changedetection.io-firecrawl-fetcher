@@ -110,7 +110,8 @@ def _page_context():
         'country': config.country(),
         'firecrawl_site': config.FIRECRAWL_SITE,
         'signup_url': config.signup_url(),
-        'signup_is_referral': config.signup_url() != config.FIRECRAWL_SITE,
+        # Said on the page only when it shows such a link: not on a gateway that is set up, where there is none
+        'signup_is_referral': config.signup_url() != config.FIRECRAWL_SITE and (config.is_default_api() or not config.is_configured()),
         'readme_url': README_URL,
         'flame_url': url_for('static_content', group='plugin', filename=FLAME_FILE),
         'number': _number,
