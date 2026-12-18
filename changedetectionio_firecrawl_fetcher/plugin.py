@@ -8,7 +8,7 @@ import time
 from changedetectionio.plugin_api import hookimpl
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from . import config, settings, usage
+from . import client, config, settings, usage
 
 PLUGIN_ID = 'firecrawl_fetcher'
 # Fetcher names must start with 'html_', this is what is stored in a watch's 'fetch_backend'
@@ -70,6 +70,15 @@ def _watch_uses_firecrawl(watch):
     return backend == FETCHER_NAME
 
 
+def plugin_version():
+    """The installed version of this plugin, '' when it runs from a folder that was never installed."""
+    from importlib.metadata import PackageNotFoundError, version
+    try:
+        return version('changedetection.io-firecrawl-fetcher')
+    except PackageNotFoundError:
+        return ''
+
+
 def _page_context():
     """What every page of the plugin shows about the account."""
     remote = usage.refresh(max_age=0 if request.args.get('refresh') else 60) if config.is_configured() else usage.remote()
@@ -81,6 +90,7 @@ def _page_context():
         used_share = min(100, max(0, round((plan - remaining) / plan * 100)))
     return {
         'plugin_id': PLUGIN_ID,
+        'plugin_version': plugin_version(),
         'configured': config.is_configured(),
         'level': usage.level(),
         'remaining': remaining,
@@ -118,13 +128,34 @@ def fallback_codes():
     return (from_env or {403}) if switch else set()
 
 
+def use_product_data():
+    """The switch on the Firecrawl page: ask Firecrawl for its product data too, and use its price and stock for a
+    restock watch whose page says neither itself. Off until switched on."""
+    return bool(settings.load(datastore.datastore_path if datastore else None).get('use_product_data'))
+
+
+@hookimpl
+def get_itemprop_availability_override(fetcher_name, fetcher_instance):
+    """changedetection.io found no price or stock in the page's own data (Amazon has none): what Firecrawl read of
+    the product in the same fetch. Only for a page that Firecrawl fetched."""
+    if fetcher_name != FETCHER_NAME or not use_product_data():
+        return None
+    found = client.price_of(getattr(fetcher_instance, 'product', None))
+    if found:
+        from loguru import logger
+        logger.debug(f"Firecrawl product data used for the price: {found}")
+    return found
+
+
 @blueprint.route('/settings', methods=['POST'])
 def save_settings():
     if not datastore:
         abort(503)
-    settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')))
-    flash('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
-          else 'Firecrawl is only used by the watches that have it as their fetch method.')
+    settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
+                  use_product_data=bool(request.form.get('use_product_data')))
+    flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
+           else 'Firecrawl is only used by the watches that have it as their fetch method.')
+          + (" Its price is used when a page has none." if use_product_data() else ''))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -148,7 +179,8 @@ def overview():
         if watch and _watch_uses_firecrawl(watch):
             switched.append({'uuid': entry['uuid'], 'label': watch.label, 'when': _when(entry.get('at')), 'was': entry.get('was'),
                              'status_code': entry.get('status_code')})
-    return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, switched=switched, **context)
+    return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, switched=switched,
+                           use_product_data=use_product_data(), **context)
 
 
 @hookimpl
@@ -195,7 +227,7 @@ def fetcher_status_icon(fetcher_name):
     """The flame next to watches that use Firecrawl, in the watch list."""
     if fetcher_name != FETCHER_NAME:
         return None
-    return {'filename': FLAME_FILE, 'alt': 'Firecrawl', 'title': 'Fetched with Firecrawl', 'group': 'plugin', 'style': 'height: 1em;'}
+    return {'filename': FLAME_FILE, 'alt': 'Firecrawl', 'title': 'Fetched with Firecrawl', 'group': 'plugin'}
 
 
 @hookimpl

@@ -47,7 +47,7 @@ def _headers():
 
 
 def build_scrape_request(url, timeout_seconds=None, request_headers=None, include_filters=None, xpath_js=None, instock_js=None,
-                         xpath_selectors='', max_height=16000, extra_wait_ms=0):
+                         xpath_selectors='', max_height=16000, extra_wait_ms=0, product=False):
     """The JSON body for one page: HTML and a full page screenshot, and with the scripts of changedetection.io
     also the map of elements for the Visual Selector and its in stock text. All for one credit."""
     timeout_ms = int(min(max(timeout_seconds or 60, 30) * 1000, MAX_TIMEOUT_MS))
@@ -60,6 +60,9 @@ def build_scrape_request(url, timeout_seconds=None, request_headers=None, includ
         'timeout': timeout_ms,
         'actions': [{'type': 'wait', 'milliseconds': config.wait_ms() + int(extra_wait_ms or 0)}],
     }
+    if product:
+        # What Firecrawl itself reads of the product (price, currency, in stock), in the same credit
+        body['formats'].append('product')
     if request_headers:
         body['headers'] = {str(k): str(v) for k, v in dict(request_headers).items()}
     if config.country():
@@ -130,7 +133,7 @@ def scrape(body):
 
 def read_scrape(data):
     """What we use of a scrape answer:
-    {'status_code', 'html', 'content_type', 'screenshot_url', 'xpath_data', 'instock_data', 'credits_used'}"""
+    {'status_code', 'html', 'content_type', 'screenshot_url', 'xpath_data', 'instock_data', 'credits_used', 'product'}"""
     metadata = data.get('metadata') or {}
     returns = [r.get('value') for r in ((data.get('actions') or {}).get('javascriptReturns') or []) if isinstance(r, dict)]
 
@@ -160,7 +163,33 @@ def read_scrape(data):
         'instock_data': instock_data,
         # Firecrawl says what it charged (nothing when the site answered 401, 403 or 429). Without it, a page costs one
         'credits_used': int(credits) if isinstance(credits, (int, float)) else 1,
+        'product': data.get('product') if isinstance(data.get('product'), dict) else None,
     }
+
+
+def price_of(product):
+    """{'price', 'currency', 'availability'} from Firecrawl's product data, as changedetection.io's restock detection
+    takes it from a plugin, or None when it says nothing that can be used.
+
+    A product with variants at different prices has no one price: then only what all variants agree on is given."""
+    variants = [v for v in ((product or {}).get('variants') or []) if isinstance(v, dict)]
+    if not variants:
+        return None
+    prices = set()
+    for variant in variants:
+        price = variant.get('price') or {}
+        if isinstance(price.get('amount'), (int, float)) and not isinstance(price.get('amount'), bool) and price['amount'] >= 0:
+            prices.add((float(price['amount']), str(price.get('currency') or '').upper() or None))
+    stock = {(v.get('availability') or {}).get('inStock') for v in variants}
+    stock = {s for s in stock if isinstance(s, bool)}
+
+    answer = {'price': None, 'currency': None, 'availability': None}
+    if len(prices) == 1:
+        answer['price'], answer['currency'] = next(iter(prices))
+    if stock:
+        # Any variant that can be bought: in stock
+        answer['availability'] = 'instock' if True in stock else 'outofstock'
+    return answer if answer['price'] is not None or answer['availability'] else None
 
 
 def download_screenshot(url):

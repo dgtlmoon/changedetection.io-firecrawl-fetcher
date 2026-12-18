@@ -111,6 +111,17 @@ With changedetection.io's MCP server switched on, the plugin adds two tools to i
 There is no tool that fetches a page through Firecrawl: an assistant could spend your credits on addresses that are
 not monitors. A monitor is moved to Firecrawl with changedetection.io's own `update_watch` tool.
 
+### Use Firecrawl's price when the page has none
+
+A second switch on the Firecrawl page, off by default, for restock and price watches. changedetection.io reads a
+product's price from the data a shop puts in its page for search engines. Some shops, Amazon among them, put none
+there, so the watch gets no price. With the switch on, Firecrawl is also asked for its own reading of the product
+(price, currency, in stock) in the same check, at no extra credit, and that is used when the page itself gave nothing.
+
+What the page says itself always comes first. Firecrawl's reading can be wrong, most of all on a page that shows no
+price for the product but has prices of other things on it: compare it with the page when you set a watch up. A product
+with variants at different prices gets no price from it, only whether any variant is in stock.
+
 ## Good to know
 
 - **When the credits run out**, a watch on Firecrawl keeps being checked and says "Out of Firecrawl credits" as its

@@ -26,6 +26,8 @@ class FakeFirecrawl:
         self.target_status = 200
         self.html = PAGE
         self.credits_used = 1
+        # Given back when the request asks for the 'product' format
+        self.product = None
         self.fail_with = None  # (http status, error text)
         # Nothing left: the 402 that Firecrawl gives, see contract.check_out_of_credits_answer
         self.out_of_credits = False
@@ -78,6 +80,8 @@ class FakeFirecrawl:
                 'metadata': {'title': 'Fake shop', 'sourceURL': body.get('url'), 'url': body.get('url'), 'statusCode': fake.target_status,
                              'contentType': 'text/html', 'proxyUsed': 'basic', 'creditsUsed': fake.credits_used, 'concurrencyLimited': False},
             }
+            if 'product' in body.get('formats', []) and fake.product:
+                data['product'] = fake.product
             if any((f.get('type') if isinstance(f, dict) else f) == 'screenshot' for f in body.get('formats', [])):
                 data['screenshot'] = request.host_url + 'screenshot.png'
             scripts = [a for a in body.get('actions', []) if a.get('type') == 'executeJavascript']

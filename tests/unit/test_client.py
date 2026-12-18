@@ -138,3 +138,43 @@ def test_keys_are_masked(firecrawl_env):
     assert config.fallback_status_codes() == set()
     firecrawl_env.setenv('FIRECRAWL_FALLBACK_STATUS_CODES', '403, 429')
     assert config.fallback_status_codes() == {403, 429}
+
+
+def variant(amount=None, currency='USD', in_stock=None):
+    v = {'id': 'x'}
+    if amount is not None:
+        v['price'] = {'amount': amount, 'currency': currency, 'formatted': f'${amount}'}
+    if in_stock is not None:
+        v['availability'] = {'inStock': in_stock}
+    return v
+
+
+def test_product_data_is_only_asked_for_when_wanted(firecrawl_env):
+    assert 'product' not in client.build_scrape_request('https://shop.example/p')['formats']
+    assert 'product' in client.build_scrape_request('https://shop.example/p', product=True)['formats']
+
+
+@pytest.mark.parametrize('product, expected', [
+    # As Firecrawl gave it for a product page with one offer
+    ({'title': 'Poster Box', 'variants': [variant(40.99, 'USD', True)]}, {'price': 40.99, 'currency': 'USD', 'availability': 'instock'}),
+    ({'variants': [variant(179.99, 'usd', False)]}, {'price': 179.99, 'currency': 'USD', 'availability': 'outofstock'}),
+    # Sizes at one price, one of them can be bought
+    ({'variants': [variant(20, 'EUR', False), variant(20, 'EUR', True)]}, {'price': 20.0, 'currency': 'EUR', 'availability': 'instock'}),
+    # Sizes at different prices: there is no one price to give, the stock is still known
+    ({'variants': [variant(20, 'EUR', True), variant(25, 'EUR', True)]}, {'price': None, 'currency': None, 'availability': 'instock'}),
+    # Free is a price
+    ({'variants': [variant(0, 'USD')]}, {'price': 0.0, 'currency': 'USD', 'availability': None}),
+    # Nothing that can be used
+    ({'variants': [{'id': 'x'}]}, None), ({'variants': []}, None), ({'title': 'x'}, None), (None, None), ({'variants': 'no'}, None),
+    ({'variants': [{'price': {'amount': '12'}}, {'price': {'amount': True}}, {'price': {'amount': -1}}, 'junk']}, None),
+])
+def test_price_and_stock_from_product_data(product, expected):
+    assert client.price_of(product) == expected
+
+
+def test_scrape_keeps_the_product_data(firecrawl_env, fake):
+    fake.product = {'title': 'A product', 'variants': [variant(12, 'USD', True)]}
+    page = client.read_scrape(client.scrape(client.build_scrape_request('https://shop.example/p', product=True)))
+    assert client.price_of(page['product']) == {'price': 12.0, 'currency': 'USD', 'availability': 'instock'}
+    assert client.read_scrape(client.scrape(client.build_scrape_request('https://shop.example/p')))['product'] is None
+

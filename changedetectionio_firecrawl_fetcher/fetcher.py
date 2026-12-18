@@ -37,7 +37,7 @@ class fetcher(Fetcher):
         body = client.build_scrape_request(
             url, timeout_seconds=timeout, request_headers=request_headers, include_filters=include_filters, xpath_js=XPATH_ELEMENT_JS,
             instock_js=INSTOCK_DATA_JS, xpath_selectors=visualselector_xpath_selectors, max_height=SCREENSHOT_MAX_TOTAL_HEIGHT,
-            extra_wait_ms=int((self.render_extract_delay or 0) * 1000))
+            extra_wait_ms=int((self.render_extract_delay or 0) * 1000), product=plugin.use_product_data())
         try:
             data = client.scrape(body)
         except client.FirecrawlOutOfChecks as e:
@@ -71,6 +71,8 @@ class fetcher(Fetcher):
 
         # What a fetcher must set for the processor
         self.status_code = status_code
+        # Firecrawl's own reading of the product, for when the page says no price itself (plugin.py gives it on)
+        self.product = page['product']
         self.headers = {'content-type': page['content_type']}
         self.content = page['html']
         self.raw_content = page['html'].encode('utf-8')

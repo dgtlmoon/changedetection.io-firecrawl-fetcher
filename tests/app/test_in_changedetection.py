@@ -283,3 +283,36 @@ def test_a_refused_watch_is_switched_to_firecrawl_once_firecrawl_got_the_page(cl
     check(client, own)
     assert plugin.took_over_done(own['uuid'], got_the_page=True) is False
     assert not (plugin.settings.load(datastore.datastore_path).get('switched') or [])
+
+
+def test_a_restock_watch_gets_firecrawls_price_when_the_page_has_none(client, firecrawl):
+    """The fake's page has a price to read but no product data of its own, as Amazon's."""
+    firecrawl.product = {'title': 'A product', 'variants': [{'id': 'x', 'price': {'amount': 40.99, 'currency': 'USD', 'formatted': '$40.99'},
+                                                             'availability': {'inStock': True, 'text': 'In Stock'}}]}
+    watch = add_watch(client)
+    watch['processor'] = 'restock_diff'
+
+    # Off until switched on: not asked for, not used
+    check(client, watch)
+    assert 'product' not in firecrawl.requests[-1]['json']['formats']
+    assert not (watch.get('restock') or {}).get('price')
+
+    answer = client.post(url_for('firecrawl_fetcher.save_settings'), data={'use_product_data': 'y'}, follow_redirects=True).get_data(as_text=True)
+    assert 'name="use_product_data" value="y" checked' in answer
+    # A page that is byte for byte the same as last time is not read again by the restock detection
+    firecrawl.html = firecrawl.html.replace('A product', 'A product!')
+    check(client, watch)
+    assert 'product' in firecrawl.requests[-1]['json']['formats']
+    assert not watch.get('last_error'), watch.get('last_error')
+    assert watch['restock']['price'] == 40.99 and watch['restock']['currency'] == 'USD' and watch['restock']['in_stock'] is True
+
+    # What the page says itself comes first
+    firecrawl.html = ('<html><head><script type="application/ld+json">{"@context": "https://schema.org", "@type": "Product", "name": "A product", '
+                      '"offers": {"@type": "Offer", "price": "55.00", "priceCurrency": "EUR", "availability": "https://schema.org/InStock"}}'
+                      '</script></head><body><h1>A product</h1></body></html>')
+    check(client, watch)
+    assert float(watch['restock']['price']) == 55.0 and watch['restock']['currency'] == 'EUR'
+
+    # Another fetch method never gets it
+    assert plugin.get_itemprop_availability_override(fetcher_name='html_requests', fetcher_instance=type('F', (), {'product': firecrawl.product})()) is None
+

@@ -54,6 +54,7 @@ services:
 
     <form class="fc-card fc-wide fc-rise fc-switch" style="--i: 5" method="POST" action="{{ url_for(plugin_id ~ '.save_settings') }}" id="fc-settings">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="fc-switch-list">
         <label>
             <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
             <span>
@@ -61,6 +62,14 @@ services:
                 <small>When any watch is refused by a site, that check is tried again through Firecrawl. If Firecrawl gets the page, the watch's fetch method is set to Firecrawl, so its next checks go straight there. The watches it switched are listed below, each with an undo. Off: only the watches that have Firecrawl as their fetch method use it.</small>
             </span>
         </label>
+        <label>
+            <input type="checkbox" name="use_product_data" value="y" {{ 'checked' if use_product_data }}>
+            <span>
+                <strong>Use Firecrawl's price when the page has none</strong>
+                <small>For restock and price watches. Some shops, Amazon among them, do not put the price in the page's product data, so no price is found. With this on, Firecrawl's own reading of the price and stock is used for those pages, in the same check at no extra cost. It is only used when nothing was found in the page itself, and it can be wrong: compare it with the page for a new watch.</small>
+            </span>
+        </label>
+        </div>
         <button type="submit" class="fc-cta fc-cta-small">Save</button>
     </form>
 
@@ -119,6 +128,6 @@ services:
     </div>
     {% endif %}
 
-    <p class="fc-card fc-foot">Firecrawl and its logo belong to their owner, this plugin is not made by them.{% if signup_is_referral %} The links to Firecrawl are referral links: signing up through them supports changedetection.io, at no cost to you.{% endif %} <a href="{{ readme_url }}" target="_blank" rel="noopener">About this plugin</a></p>
+    <p class="fc-card fc-foot">Firecrawl and its logo belong to their owner, this plugin is not made by them.{% if signup_is_referral %} The links to Firecrawl are referral links: signing up through them supports changedetection.io, at no cost to you.{% endif %} <a href="{{ readme_url }}" target="_blank" rel="noopener">About this plugin</a>{% if plugin_version %} · v{{ plugin_version }}{% endif %}</p>
 </div>
 {% endblock %}
