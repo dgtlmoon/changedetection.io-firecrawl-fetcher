@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+*.egg
+.venv*/
+venv/
+env/
+
+# Tests and linters
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+test-datastore/
+
+# What the gateway and changedetection.io write
+*.db
+*.db-journal
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.pypirc
+
+# Editors and systems
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+.DS_Store
+Thumbs.db

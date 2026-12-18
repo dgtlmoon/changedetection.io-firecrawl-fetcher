@@ -1,0 +1,87 @@
+# The gateway
+
+A small server (Flask, MySQL) between many installs of changedetection.io and a page-fetching API. It holds the real
+API key, gives each install its own signed key, and keeps a ledger of the checks each one was given and spent.
+
+How to start it, give an install its checks and how checks are counted is in the [main README](../README.md#the-gateway-one-firecrawl-account-for-many-installs).
+This page is about which fetching APIs it can use, and what the ledger is built to survive.
+
+## Fetching APIs
+
+Towards the installs the gateway always speaks Firecrawl's API (`POST /v2/scrape`, `GET /v2/team/credit-usage`), and
+that stays so whatever is behind it.
+
+### Supported now
+
+| API | Page HTML | Screenshot | Runs our scripts and returns their values |
+|---|---|---|---|
+| [Firecrawl](https://www.firecrawl.dev) | yes | yes, full page | yes |
+
+"Runs our scripts" matters more than it looks. changedetection.io's Visual Selector and its restock and price
+detection work by running a script in the page that returns the position of every element. An API that cannot run a
+script and hand back what it returned can still serve plain text watches, and nothing more. Firecrawl does all three
+in one call for one credit, which is why it is the first one.
+
+### Planned: more than one, tried in order
+
+The gateway will get a list of providers that are tried in the order you set: the first one that is configured gets
+the request, the next one gets it when that fails or the site still refuses. Each provider is one Python class built
+on a shared abstract base class (`ApiFetcher`), which says what it can do (screenshot, scripts, country), so a watch
+that needs scripts is never sent to a provider that cannot run them. Each spent check will record which API served it.
+
+### Could be added
+
+Read from each company's public documentation in December 2026, not tried with a real key. Prices and features of
+these services change, check before building.
+
+| API | Page HTML | Screenshot | Runs our scripts and returns their values | Note |
+|---|---|---|---|---|
+| [Bright Data Web Unlocker](https://docs.brightdata.com/products/web-unlocker/introduction) | yes | yes (`data_format: screenshot`) | no, its API has no field for it | Plain text watches only. Their Scraping Browser is a remote Chrome and could, as a much larger integration |
+| [ScrapingBee](https://www.scrapingbee.com/documentation/) | yes | yes, full page | yes (`js_scenario` with `evaluate`, values in `evaluate_results`) | The closest match to what Firecrawl gives |
+| [ZenRows](https://docs.zenrows.com/fetch/api-reference) | yes | yes | to verify: `js_instructions` runs scripts, whether their return values come back is not clear from the reference | |
+| [Scrapfly](https://scrapfly.io/docs/scrape-api/screenshot) | yes | yes | to verify | |
+| [Zyte API](https://docs.zyte.com/zyte-api/usage/browser.html) | yes (`browserHtml`) | yes | to verify | |
+| ScraperAPI, Oxylabs Web Unblocker, Decodo, Crawlbase, Scrapingdog, ScrapingAnt | yes | varies | to verify | Not looked at yet |
+| Browserless and other hosted Chrome (CDP) | yes | yes | yes, it is a real browser | A browser to drive, not a one-call API: changedetection.io can already connect to these itself |
+| A self-hosted [Firecrawl](https://github.com/firecrawl/firecrawl) | yes | yes | yes | Works today: it is the same API, set `FIRECRAWL_API_URL` |
+
+### On the changedetection.io side
+
+The plugin in this repository is the Firecrawl fetcher and stays that. Later there may be a generic fetch method in
+changedetection.io for "any page-fetching API", with its own neutral protocol. For now there is one, Firecrawl's, and
+the gateway is where other APIs are put behind it.
+
+## What the ledger is built to survive
+
+Counting credits looks simple and is where billing systems usually go wrong. These are the common ways, and what
+happens here. Each has a test in [`tests/gateway/test_ledger.py`](../tests/gateway/test_ledger.py), and the suite runs
+against real MySQL in CI.
+
+| What goes wrong | Here |
+|---|---|
+| Many requests at the same moment each see "1 left" and all get through | A check is held from the moment a request is accepted. 12 at once with 3 left: 3 are fetched, 9 get a 402 before anything is fetched |
+| A grant is given twice: two requests at month start, a payment notification delivered twice, a retry after a timeout | Each grant has a reference that is unique per client, enforced by the database. The second one changes nothing and says so |
+| A stored balance drifts away from the rows it was made from | No balance is stored. It is added up from grants and usages every time |
+| Rows are edited to fix a mistake and the history is gone | Grants and usages are only ever added |
+| Checks that roll over for ever become a debt you cannot honour | Every grant has an end date. Paid ones last 2 months by default, free ones 1 |
+| Expiring checks are lost because newer ones were spent first | What runs out first is spent first |
+| Month boundaries: time zones, December to January, a request that starts before midnight and ends after | Everything is UTC, a grant ends at the first second of a month, and a check is taken from the grants of the moment it is written down |
+| A customer upgrades and is given checks for months they did not pay for | Monthly checks are only given from the moment the plan started, was raised from 0, or was turned on again |
+| Deleting an account and making it again resets its usage | The ledger rows stay when a client is deleted, the same month's grants cannot be given again |
+| A plan raised twice by a double click gives the difference twice | The raise has a reference too. Lowering takes nothing back, it applies from the next month |
+| The upstream API reports a cost of 0, a negative number, a fraction or nothing | Never below 0, fractions are rounded up, nothing or nonsense counts as 1 |
+| A page costs more than is left | It is written down in full, the part no grant covers has no grant, and the next request gets a 402 |
+| The upstream fails and the customer is charged anyway | Only a successful answer is written down, with what the upstream says it charged |
+| The gateway itself runs out of upstream credits and tells customers that they did | Upstream 401, 402 and 403 become a 502 for the install, never a 402 |
+| A top-up is sent for a misspelt name and silently goes to nobody | Refused with a 404 |
+| Amounts that do not fit the column | Refused above 100,000,000 |
+
+### Known limits
+
+- **One process.** Who is fetching right now is counted in memory, so the gateway runs as one process (the Dockerfile
+  does that). Two copies behind a load balancer could each let the last check through.
+- **Nothing can be taken back yet.** There is no way to cancel a grant after a refund or chargeback, other than
+  turning the client off.
+- **A timeout can cost you a credit.** If the upstream fetched the page and charged for it but the answer never
+  arrived, the install is not charged. Compare `/admin/stats` with the upstream's own usage now and then.
+- **The free checks are per signed key.** Whoever can make keys can make free checks.

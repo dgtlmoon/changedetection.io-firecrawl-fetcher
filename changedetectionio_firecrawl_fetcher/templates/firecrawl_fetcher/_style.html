@@ -1,0 +1,175 @@
+<style>
+    /* Scoped to the plugin's pages. Graphite, Paper and Heat are Firecrawl's own three colours, the rest follows the app's theme */
+    #firecrawl-fetcher {
+        --fc-heat: #FA5D19;
+        --fc-heat-soft: rgba(250, 93, 25, 0.14);
+        --fc-graphite: #262626;
+        --fc-paper: #F9F9F9;
+        --fc-amber: #f5a524;
+        --fc-red: #e5484d;
+        --fc-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 0.5em 3em;
+        color: var(--color-text);
+    }
+    #firecrawl-fetcher * { box-sizing: border-box; }
+    #firecrawl-fetcher a { color: var(--color-link); }
+
+    @keyframes fc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes fc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes fc-bar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    #firecrawl-fetcher .fc-rise { animation: fc-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+
+    /* The band at the top: always graphite, in the light and in the dark theme */
+    #firecrawl-fetcher .fc-hero {
+        position: relative;
+        overflow: hidden;
+        border-radius: 18px;
+        padding: 28px 30px 30px;
+        color: var(--fc-paper);
+        background:
+            radial-gradient(520px 260px at 96% -30%, rgba(250, 93, 25, 0.55), transparent 70%),
+            radial-gradient(380px 220px at -6% 130%, rgba(250, 93, 25, 0.22), transparent 70%),
+            var(--fc-graphite);
+    }
+    #firecrawl-fetcher .fc-hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+            linear-gradient(rgba(249, 249, 249, 0.055) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(249, 249, 249, 0.055) 1px, transparent 1px);
+        background-size: 28px 28px;
+        mask-image: linear-gradient(120deg, transparent 20%, #000 100%);
+        -webkit-mask-image: linear-gradient(120deg, transparent 20%, #000 100%);
+        pointer-events: none;
+    }
+    #firecrawl-fetcher .fc-hero > * { position: relative; }
+    #firecrawl-fetcher .fc-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    #firecrawl-fetcher .fc-flame { height: 34px; width: auto; flex: none; }
+    #firecrawl-fetcher .fc-brand { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; margin: 0; color: var(--fc-paper); }
+    #firecrawl-fetcher .fc-brand small { display: block; font-size: 0.8rem; font-weight: 400; letter-spacing: 0; opacity: 0.66; margin-top: 2px; }
+    #firecrawl-fetcher .fc-chip {
+        margin-inline-start: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font: 0.74rem/1 var(--fc-mono);
+        padding: 8px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(249, 249, 249, 0.16);
+        background: rgba(249, 249, 249, 0.06);
+        color: rgba(249, 249, 249, 0.86);
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    #firecrawl-fetcher .fc-dot { width: 8px; height: 8px; border-radius: 50%; background: #46c98b; flex: none; box-shadow: 0 0 0 3px rgba(70, 201, 139, 0.18); }
+    #firecrawl-fetcher .fc-dot.is-low { background: var(--fc-amber); box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.2); }
+    #firecrawl-fetcher .fc-dot.is-out, #firecrawl-fetcher .fc-dot.is-error { background: var(--fc-red); box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.22); }
+    #firecrawl-fetcher .fc-dot.is-setup, #firecrawl-fetcher .fc-dot.is-unknown { background: #8b8d98; box-shadow: none; }
+
+    #firecrawl-fetcher .fc-balance { display: flex; align-items: flex-end; gap: 18px 28px; flex-wrap: wrap; margin-top: 30px; }
+    #firecrawl-fetcher .fc-big { font: 700 clamp(3rem, 9vw, 5.2rem)/0.9 var(--fc-mono); letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+    #firecrawl-fetcher .fc-big.is-low { color: var(--fc-amber); }
+    #firecrawl-fetcher .fc-big.is-out { color: #ff7a7e; }
+    #firecrawl-fetcher .fc-big-note { font-size: 0.95rem; opacity: 0.8; padding-bottom: 6px; }
+    #firecrawl-fetcher .fc-big-note b { display: block; font-size: 1.05rem; opacity: 1; }
+    #firecrawl-fetcher .fc-cta {
+        margin-inline-start: auto;
+        display: inline-block;
+        padding: 12px 20px;
+        border-radius: 12px;
+        background: var(--fc-heat);
+        color: #fff !important;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: 0 8px 24px -8px rgba(250, 93, 25, 0.8);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    #firecrawl-fetcher .fc-cta:hover { transform: translateY(-1px); box-shadow: 0 12px 28px -8px rgba(250, 93, 25, 0.95); }
+    #firecrawl-fetcher .fc-cta.is-quiet { background: rgba(249, 249, 249, 0.1); box-shadow: none; border: 1px solid rgba(249, 249, 249, 0.2); }
+    #firecrawl-fetcher .fc-meter { height: 10px; border-radius: 999px; background: rgba(249, 249, 249, 0.12); margin-top: 22px; overflow: hidden; }
+    #firecrawl-fetcher .fc-meter span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #ffb347, var(--fc-heat));
+        transform-origin: left center;
+        animation: fc-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s both;
+    }
+    #firecrawl-fetcher .fc-meter-legend { display: flex; justify-content: space-between; gap: 1em; font: 0.76rem var(--fc-mono); opacity: 0.7; margin-top: 8px; }
+    #firecrawl-fetcher .fc-alert { margin-top: 18px; padding: 10px 14px; border-radius: 10px; background: rgba(229, 72, 77, 0.18); border: 1px solid rgba(229, 72, 77, 0.45); font-size: 0.9rem; }
+
+    /* Cards below, in the app's own colours */
+    #firecrawl-fetcher .fc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 14px; }
+    #firecrawl-fetcher .fc-card {
+        background: var(--color-background);
+        border: 1px solid var(--color-border-panel);
+        border-radius: 14px;
+        padding: 18px 20px;
+    }
+    #firecrawl-fetcher .fc-card h3 { margin: 0 0 12px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; opacity: 0.6; }
+    #firecrawl-fetcher .fc-stat { font: 700 2rem/1 var(--fc-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    #firecrawl-fetcher .fc-stat-note { font-size: 0.85rem; opacity: 0.7; margin-top: 6px; }
+    #firecrawl-fetcher .fc-wide { margin-top: 14px; }
+
+    #firecrawl-fetcher .fc-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
+    #firecrawl-fetcher .fc-bars span {
+        flex: 1;
+        min-height: 3px;
+        border-radius: 3px 3px 0 0;
+        background: var(--fc-heat-soft);
+        transform-origin: bottom;
+        animation: fc-bar 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: calc(var(--n) * 14ms + 300ms);
+    }
+    #firecrawl-fetcher .fc-bars span.has { background: linear-gradient(180deg, var(--fc-heat), #ff9a5c); }
+    #firecrawl-fetcher .fc-axis { display: flex; justify-content: space-between; font: 0.72rem var(--fc-mono); opacity: 0.6; margin-top: 8px; }
+
+    #firecrawl-fetcher table.fc-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    #firecrawl-fetcher .fc-table th { text-align: start; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; padding: 0 10px 8px 0; }
+    #firecrawl-fetcher .fc-table td { padding: 9px 10px 9px 0; border-top: 1px solid var(--color-border-panel); }
+    #firecrawl-fetcher .fc-table .num { text-align: end; font-family: var(--fc-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #firecrawl-fetcher .fc-empty { opacity: 0.7; margin: 0; }
+
+    #firecrawl-fetcher ol.fc-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    #firecrawl-fetcher .fc-steps li { counter-increment: step; position: relative; padding-inline-start: 42px; font-size: 0.92rem; line-height: 1.45; }
+    #firecrawl-fetcher .fc-steps li::before {
+        content: counter(step);
+        position: absolute;
+        inset-inline-start: 0;
+        top: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        font: 700 0.85rem var(--fc-mono);
+        color: var(--fc-heat);
+        background: var(--fc-heat-soft);
+    }
+    #firecrawl-fetcher code, #firecrawl-fetcher pre { font-family: var(--fc-mono); font-size: 0.86em; }
+    #firecrawl-fetcher code { background: var(--color-background-code, rgba(127, 127, 127, 0.14)); padding: 2px 6px; border-radius: 6px; }
+    #firecrawl-fetcher pre { background: var(--fc-graphite); color: var(--fc-paper); padding: 16px 18px; border-radius: 12px; overflow-x: auto; margin: 12px 0 0; line-height: 1.55; }
+    #firecrawl-fetcher pre b { color: #ff9a5c; font-weight: 400; }
+    #firecrawl-fetcher .fc-env td:first-child { white-space: nowrap; }
+    #firecrawl-fetcher .fc-tag { font: 700 0.66rem var(--fc-mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--fc-heat-soft); color: var(--fc-heat); margin-inline-start: 6px; }
+    #firecrawl-fetcher .fc-foot { margin-top: 18px; font-size: 0.8rem; opacity: 0.6; }
+    #firecrawl-fetcher .fc-card.fc-foot { margin-top: 14px; padding: 12px 20px; opacity: 1; color: var(--color-text-input-description, inherit); }
+
+    #firecrawl-fetcher .fc-confirm { max-width: 640px; margin: 14px auto 0; }
+    #firecrawl-fetcher .fc-confirm .fc-url { font-family: var(--fc-mono); font-size: 0.86rem; word-break: break-all; opacity: 0.8; }
+    #firecrawl-fetcher .fc-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+    #firecrawl-fetcher button.fc-cta { border: 0; cursor: pointer; font-size: 1rem; margin: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+        #firecrawl-fetcher .fc-rise, #firecrawl-fetcher .fc-meter span, #firecrawl-fetcher .fc-bars span { animation: none; }
+    }
+    @media (max-width: 600px) {
+        #firecrawl-fetcher .fc-hero { padding: 20px 18px 22px; border-radius: 14px; }
+        #firecrawl-fetcher .fc-chip, #firecrawl-fetcher .fc-cta { margin-inline-start: 0; }
+    }
+</style>

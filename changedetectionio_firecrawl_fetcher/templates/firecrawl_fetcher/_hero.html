@@ -1,0 +1,45 @@
+{# The band at the top of both pages: who we talk to, and what is left #}
+<div class="fc-hero fc-rise">
+    <div class="fc-top">
+        <img class="fc-flame" src="{{ flame_url }}" alt="Firecrawl">
+        <h1 class="fc-brand">Firecrawl<small>Fetches the sites that block other browsers</small></h1>
+        <span class="fc-chip" title="Where checks are sent, and the key that is used">
+            <span class="fc-dot is-{{ 'error' if remote_error else level }}"></span>
+            {%- if configured %}{{ api_url|replace('https://', '')|replace('http://', '') }} &middot; {{ masked_key }}{% else %}not set up{% endif -%}
+        </span>
+    </div>
+
+    {% if not configured %}
+        <div class="fc-balance">
+            <div class="fc-big-note"><b>One environment variable to go.</b>Set <code>FIRECRAWL_API_KEY</code> and restart, the details are below.</div>
+            <a class="fc-cta" href="{{ signup_url }}" target="_blank" rel="noopener">Get a Firecrawl key</a>
+        </div>
+    {% elif remaining is none %}
+        <div class="fc-balance">
+            <div class="fc-big-note"><b>Could not ask what is left.</b>{{ remote_error or 'No answer yet.' }}</div>
+            <a class="fc-cta is-quiet" href="{{ url_for(plugin_id ~ '.overview', refresh=1) }}">Ask again</a>
+        </div>
+    {% else %}
+        <div class="fc-balance">
+            <div class="fc-big is-{{ level }}" id="fc-remaining">{{ number(remaining) }}</div>
+            <div class="fc-big-note">
+                <b>checks left{% if plan %} of {{ number(plan) }}{% endif %}</b>
+                {%- if period_end %}until {{ period_end }}{% else %}one check uses one Firecrawl credit{% endif -%}
+            </div>
+            {% if manage_url %}
+                <a class="fc-cta" id="fc-get-more" href="{{ manage_url }}" target="_blank" rel="noopener">Get more checks</a>
+            {% elif is_default_api %}
+                <a class="fc-cta {{ '' if level in ('low', 'out') else 'is-quiet' }}" id="fc-get-more" href="{{ signup_url }}" target="_blank" rel="noopener">Get more checks</a>
+            {% endif %}
+        </div>
+        {% if used_share is not none %}
+            <div class="fc-meter" role="img" aria-label="{{ used_share }}% used"><span style="width: {{ used_share }}%"></span></div>
+            <div class="fc-meter-legend"><span>{{ number(used) }} used</span><span>{{ used_share }}%</span></div>
+        {% endif %}
+        {% if level == 'out' %}
+            <div class="fc-alert">No checks left. Watches that use Firecrawl show an error until there are more.</div>
+        {% elif remote_error %}
+            <div class="fc-alert">The last try to ask what is left failed: {{ remote_error }} The number is from {{ asked_at }}.</div>
+        {% endif %}
+    {% endif %}
+</div>

@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block content %}
+{% include 'firecrawl_fetcher/_style.html' %}
+<div id="firecrawl-fetcher">
+    {% include 'firecrawl_fetcher/_hero.html' %}
+
+    {% if not configured %}
+    <div class="fc-card fc-wide fc-rise" style="--i: 1" id="fc-setup">
+        <h3>What needs to be set</h3>
+        <p style="margin-top: 0">The plugin is installed and reads its settings from environment variables of changedetection.io. Only the first one is needed.</p>
+        <table class="fc-table fc-env">
+            <tbody>
+            {% for name, what, required in env_vars %}
+                <tr>
+                    <td><code>{{ name }}</code>{% if required %}<span class="fc-tag">needed</span>{% endif %}</td>
+                    <td>{{ what }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <pre># docker-compose.yml
+services:
+  changedetection:
+    environment:
+      - <b>FIRECRAWL_API_KEY=fc-your-key</b></pre>
+        <p class="fc-foot">A key is free to try at <a href="{{ signup_url }}" target="_blank" rel="noopener">firecrawl.dev</a>. More in the <a href="{{ readme_url }}" target="_blank" rel="noopener">README</a>.</p>
+    </div>
+    {% else %}
+    <div class="fc-grid">
+        <div class="fc-card fc-rise" style="--i: 1">
+            <h3>Checks, last 30 days</h3>
+            <div class="fc-stat" id="fc-checks-30">{{ number(summary.checks) }}</div>
+            <div class="fc-stat-note">sent from this install{% if summary.credits != summary.checks %}, {{ number(summary.credits) }} paid for{% endif %}</div>
+        </div>
+        <div class="fc-card fc-rise" style="--i: 2">
+            <h3>Watches on Firecrawl</h3>
+            <div class="fc-stat">{{ number(using) }}</div>
+            <div class="fc-stat-note">have it as their fetch method</div>
+        </div>
+        <div class="fc-card fc-rise" style="--i: 3">
+            <h3>Takes over when blocked</h3>
+            <div class="fc-stat">{% if fallback_codes %}{{ fallback_codes|join(' ') }}{% else %}off{% endif %}</div>
+            <div class="fc-stat-note">{% if fallback_codes %}a check that gets one of these is retried with Firecrawl{% else %}set <code>FIRECRAWL_FALLBACK_STATUS_CODES</code> to turn it on{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="fc-card fc-wide fc-rise" style="--i: 4">
+        <h3>Checks per day</h3>
+        <div class="fc-bars">
+            {% for day in days %}<span class="{{ 'has' if day.checks }}" style="height: {{ day.height }}%; --n: {{ loop.index }}" title="{{ day.label }}: {{ day.checks }}"></span>{% endfor %}
+        </div>
+        <div class="fc-axis"><span>{{ days[0].label }}</span><span>today</span></div>
+    </div>
+
+    <div class="fc-card fc-wide fc-rise" style="--i: 5">
+        <h3>Where the checks went</h3>
+        {% if watches %}
+        <table class="fc-table" id="fc-per-watch">
+            <thead><tr><th>Watch</th><th class="num">Checks</th><th class="num">Paid for</th><th class="num">Last</th></tr></thead>
+            <tbody>
+            {% for w in watches %}
+                <tr>
+                    <td>{% if w.uuid %}<a href="{{ url_for('ui.ui_edit.edit_page', uuid=w.uuid) }}">{{ w.label }}</a>{% else %}{{ w.label }}{% endif %}</td>
+                    <td class="num">{{ number(w.checks) }}</td>
+                    <td class="num">{{ number(w.credits) }}</td>
+                    <td class="num">{{ w.last }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+            <p class="fc-empty">Nothing yet. Checks appear here once a watch uses Firecrawl.</p>
+        {% endif %}
+    </div>
+
+    <div class="fc-card fc-wide fc-rise" style="--i: 6">
+        <h3>How to use it</h3>
+        <ol class="fc-steps">
+            <li>Open a watch that a site blocks and choose <b>Edit</b>, then the <b>Request</b> tab.</li>
+            <li>Pick <b>Firecrawl</b> as the fetch method and save. A blocked watch also offers it in the watch list.</li>
+            <li>Each check of that watch uses one check here. A site that still answers 401, 403 or 429 costs nothing.</li>
+        </ol>
+    </div>
+    {% endif %}
+
+    <p class="fc-card fc-foot">Firecrawl and its logo belong to their owner, this plugin is not made by them.{% if signup_is_referral %} The links to Firecrawl are referral links: signing up through them supports changedetection.io, at no cost to you.{% endif %} <a href="{{ readme_url }}" target="_blank" rel="noopener">About this plugin</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,184 @@
+name: Tests
+
+# Nothing tells this repository when changedetection.io or Firecrawl change something that the plugin uses, so this also runs every day.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: pipx run ruff check --output-format=github .
+
+  unit:
+    # The Firecrawl client and the usage log, against a fake Firecrawl. Without changedetection.io
+    name: unit (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      # requests, loguru and flask are from changedetection.io
+      - run: pip install . requests loguru flask pytest
+      - run: pytest -p no:cacheprovider tests/unit
+
+  gateway:
+    # The gateway with a real MySQL, as it runs. The plugin's client talks to it over HTTP, it talks to a fake Firecrawl
+    name: gateway (MySQL ${{ matrix.mysql }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mysql: ['8.0', '8.4']
+    services:
+      mysql:
+        image: mysql:${{ matrix.mysql }}
+        env:
+          MYSQL_DATABASE: firecrawl_gateway
+          MYSQL_USER: gateway
+          MYSQL_PASSWORD: gateway-test
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ugateway -pgateway-test --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      GATEWAY_TEST_DATABASE_URL: mysql+pymysql://gateway:gateway-test@127.0.0.1:3306/firecrawl_gateway?charset=utf8mb4
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install . -r gateway/requirements.txt loguru pytest
+      - run: pytest -v -p no:cacheprovider tests/gateway
+
+  gateway-image:
+    # The container as it is deployed: built, started with MySQL, and asked for its health and a client
+    name: gateway image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Start it from the example docker-compose.yml
+        working-directory: gateway
+        run: |
+          printf 'FIRECRAWL_API_KEY=fc-not-used\nMYSQL_PASSWORD=ci-mysql\nGATEWAY_SIGNING_SECRET=ci-signing\nGATEWAY_ADMIN_SECRET=ci-admin\n' > .env
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: It answers
+        working-directory: gateway
+        run: |
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS -X PUT -H 'Authorization: Bearer ci-admin' -H 'Content-Type: application/json' -d '{"monthly_checks": 100}' http://127.0.0.1:8080/admin/clients/ci-client
+          key=$(docker compose exec -T firecrawl-gateway python -m firecrawl_gateway.keys ci-client)
+          curl -fsS -H "Authorization: Bearer $key" http://127.0.0.1:8080/v2/team/credit-usage | grep -q '"remainingCredits":100'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u any:ci-admin http://127.0.0.1:8080/)" = 200
+      - if: failure()
+        working-directory: gateway
+        run: docker compose logs
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: pipx run build
+      - run: pipx run twine check --strict dist/*
+      - name: Everything is in the package, and the gateway is not
+        run: |
+          python3 - <<'PY'
+          import glob, pathlib, zipfile
+          there = set(zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist())
+          need = {str(p) for p in pathlib.Path('changedetectionio_firecrawl_fetcher').rglob('*') if p.suffix in ('.py', '.html', '.svg')}
+          assert need and not need - there, f"Missing: {need - there}"
+          assert not [n for n in there if n.startswith(('tests', 'gateway', 'firecrawl_gateway'))], "tests or the gateway are in the package"
+          PY
+
+  app:
+    # The way a user installs it, in the real image of changedetection.io: real checks of real watches, Firecrawl is the fake
+    name: changedetection.io:latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CDIO_IMAGE: dgtlmoon/changedetection.io:latest
+      NEEDS: 0.71.4
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Get the image
+        id: image
+        run: |
+          docker pull -q "$CDIO_IMAGE"
+          docker image inspect "$CDIO_IMAGE" --format 'Image {{index .RepoDigests 0}}, created {{.Created}}'
+          # A copy is mounted, pip builds in the directory it is given
+          cp -r "$GITHUB_WORKSPACE" /tmp/plugin
+          # Until the version that the plugin needs is released there is nothing to test
+          version=$(docker run --rm --entrypoint grep "$CDIO_IMAGE" -m1 '^__version__' /app/changedetectionio/__init__.py | grep -oE '[0-9]+(\.[0-9]+)+')
+          echo "changedetection.io $version"
+          if [ "$(printf '%s\n' "$NEEDS" "$version" | sort -V | head -1)" = "$NEEDS" ]; then
+            echo "supported=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::changedetection.io:latest is $version, not tested until it is $NEEDS or newer"
+          fi
+
+      - name: Installing the plugin leaves changedetection.io's packages as they were
+        if: steps.image.outputs.supported == 'true'
+        run: |
+          docker run --rm --entrypoint pip3 "$CDIO_IMAGE" freeze 2>/dev/null | grep -E '^[A-Za-z0-9_.-]+==' | LC_ALL=C sort > before.txt
+          docker run --rm -v /tmp/plugin:/plugin -v "$PWD:/out" -e EXTRA_PACKAGES=/plugin "$CDIO_IMAGE" \
+            bash -c 'pip3 freeze 2>/dev/null > /out/all.txt; pip3 check'
+          grep -E '^[A-Za-z0-9_.-]+==' all.txt | LC_ALL=C sort > after.txt
+          changed=$(LC_ALL=C comm -23 before.txt after.txt)
+          if [ -n "$changed" ]; then echo "::error::Other version or gone: $changed"; exit 1; fi
+
+      - name: The plugin's tests in the app
+        if: steps.image.outputs.supported == 'true'
+        run: |
+          docker run --rm -v /tmp/plugin:/plugin -e EXTRA_PACKAGES=/plugin "$CDIO_IMAGE" \
+            bash -c 'cd /plugin && export PYTHONPATH="/app:$PYTHONPATH" && pytest -q -W ignore -p no:cacheprovider tests/unit && pytest -v -W ignore -p no:cacheprovider -p changedetectionio.tests.conftest tests/app'
+
+  live:
+    # The real Firecrawl API, a few credits. The key is of a free account without billing details.
+    # Not for pull requests (they do not get the secret), and skipped until the secret is there
+    name: live Firecrawl API
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.event_name != 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIRECRAWL_LIVE_API_KEY: ${{ secrets.FIRECRAWL_LIVE_API_KEY }}
+      FIRECRAWL_LIVE_TEST_URL: ${{ vars.FIRECRAWL_LIVE_TEST_URL }}
+      FIRECRAWL_LIVE_TEST_MARKER: ${{ vars.FIRECRAWL_LIVE_TEST_MARKER }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install . requests loguru flask pytest
+      - name: Say so when there is no key
+        if: env.FIRECRAWL_LIVE_API_KEY == ''
+        run: echo "::warning::No FIRECRAWL_LIVE_API_KEY secret, the live tests were skipped"
+      - run: pytest -v -rs -p no:cacheprovider tests/live

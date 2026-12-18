@@ -1,0 +1,11 @@
+line-length = 180
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[lint.isort]
+known-first-party = ["changedetectionio_firecrawl_fetcher", "firecrawl_gateway", "fake_firecrawl"]
+
+[lint.per-file-ignores]
+"tests/*" = ["E501"]

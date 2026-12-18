@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="60">
+<title>Firecrawl gateway · {{ month }}</title>
+<style>
+    :root {
+        --paper: #f6f3ee;
+        --sheet: #fffdf9;
+        --ink: #1f1d1a;
+        --soft: #6f6a62;
+        --rule: #e4ddd2;
+        --heat: #fa5d19;
+        --heat-soft: #fde6da;
+        --amber: #c97a06;
+        --red: #c8322f;
+        --green: #2f8f5b;
+        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", ui-serif, Georgia, serif;
+        --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        color: var(--ink);
+        font: 15px/1.5 var(--serif);
+        background:
+            radial-gradient(900px 420px at 100% -10%, rgba(250, 93, 25, 0.10), transparent 70%),
+            repeating-linear-gradient(0deg, transparent 0 31px, rgba(31, 29, 26, 0.035) 31px 32px),
+            var(--paper);
+        min-height: 100vh;
+    }
+    main { max-width: 1120px; margin: 0 auto; padding: 44px 24px 64px; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    .rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+
+    header { display: flex; align-items: flex-end; gap: 16px 28px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 18px; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1; letter-spacing: -0.03em; font-weight: 600; }
+    h1 em { font-style: italic; color: var(--heat); }
+    .sub { font: 0.78rem var(--mono); color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 10px; }
+    .pill { margin-inline-start: auto; font: 0.76rem var(--mono); padding: 7px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--sheet); white-space: nowrap; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); border-bottom: 1px solid var(--rule); }
+    .kpi { padding: 24px 22px 22px 0; }
+    .kpi + .kpi { padding-inline-start: 22px; border-inline-start: 1px solid var(--rule); }
+    .kpi b { display: block; font: 600 2.5rem/1 var(--mono); letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+    .kpi b small { font-size: 1rem; font-weight: 400; color: var(--soft); letter-spacing: 0; }
+    .kpi span { display: block; margin-top: 8px; font: 0.72rem var(--mono); color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    section { margin-top: 34px; }
+    h2 { margin: 0 0 14px; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 12px; }
+    h2 small { font: 0.72rem var(--mono); color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; }
+    .sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 1px 0 var(--rule), 0 14px 30px -24px rgba(31, 29, 26, 0.5); }
+
+    .bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding: 20px 20px 0; }
+    .bars span { flex: 1; min-height: 2px; background: var(--rule); transform-origin: bottom; animation: grow 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--n) * 14ms + 250ms); }
+    .bars span.has { background: var(--heat); }
+    .bars span:last-child { outline: 1px dashed var(--soft); outline-offset: 2px; }
+    .axis { display: flex; justify-content: space-between; padding: 8px 20px 14px; font: 0.72rem var(--mono); color: var(--soft); }
+
+    .tools { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    input[type=search] { font: 0.85rem var(--mono); padding: 9px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); color: var(--ink); width: min(320px, 100%); }
+    input[type=search]:focus { outline: 2px solid var(--heat); outline-offset: 1px; }
+    .tools span { font: 0.76rem var(--mono); color: var(--soft); }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: start; font: 0.7rem var(--mono); color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; padding: 14px 16px 10px; border-bottom: 1px solid var(--ink); }
+    td { padding: 11px 16px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgba(250, 93, 25, 0.04); }
+    .num { text-align: end; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .name { font: 0.9rem var(--mono); word-break: break-all; }
+    .live { display: inline-block; font: 0.66rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--heat); background: var(--heat-soft); padding: 2px 6px; border-radius: 3px; margin-inline-start: 8px; }
+    .live.off { color: var(--soft); background: var(--rule); }
+    .meter { width: 160px; max-width: 30vw; height: 8px; background: var(--rule); border-radius: 999px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--ink); transform-origin: left; animation: fill 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s both; }
+    tr.low .meter i { background: var(--amber); }
+    tr.out .meter i { background: var(--red); }
+    tr.out .left { color: var(--red); font-weight: 700; }
+    tr.low .left { color: var(--amber); font-weight: 700; }
+    .empty { padding: 28px 20px; color: var(--soft); }
+    code { font: 0.85em var(--mono); background: var(--heat-soft); padding: 2px 6px; border-radius: 3px; }
+    footer { margin-top: 30px; font: 0.76rem var(--mono); color: var(--soft); }
+    @media (max-width: 640px) {
+        .kpi + .kpi { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--rule); }
+        .hide-narrow { display: none; }
+        .pill { margin-inline-start: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .rise, .bars span, .meter i { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+    <header class="rise">
+        <div>
+            <h1>Firecrawl <em>gateway</em></h1>
+            <div class="sub">{{ month }} &middot; the month ends in {{ days_left }} day{{ '' if days_left == 1 else 's' }}</div>
+        </div>
+        <span class="pill" title="Where scrapes are sent">sends to {{ upstream }}</span>
+    </header>
+
+    <div class="kpis rise" style="--i: 1">
+        <div class="kpi"><b id="kpi-credits">{{ number(credits) }}</b><span>credits this month</span></div>
+        <div class="kpi"><b>{{ number(scrapes) }}</b><span>pages fetched</span></div>
+        <div class="kpi"><b>{{ number(active) }}<small> / {{ number(rows|length) }}</small></b><span>clients that fetched</span></div>
+        <div class="kpi"><b>{{ fetching_now }}<small> / {{ max_concurrent }}</small></b><span>fetching right now</span></div>
+    </div>
+
+    <section class="rise" style="--i: 2">
+        <h2>Credits per day <small>last 30 days</small></h2>
+        <div class="sheet">
+            <div class="bars">
+                {% for day in days %}<span class="{{ 'has' if day.credits }}" style="height: {{ day.height }}%; --n: {{ loop.index }}" title="{{ day.label }}: {{ number(day.credits) }}"></span>{% endfor %}
+            </div>
+            <div class="axis"><span>{{ days[0].label }}</span><span>today</span></div>
+        </div>
+    </section>
+
+    <section class="rise" style="--i: 3">
+        <h2>Clients <small>{{ number(allowance) }} checks a month given out</small></h2>
+        {% if rows %}
+        <div class="tools">
+            <input type="search" id="filter" placeholder="Filter by name" autocomplete="off">
+            <span id="shown">{{ rows|length }} shown</span>
+        </div>
+        <div class="sheet">
+            <table id="clients">
+                <thead><tr><th>Client</th><th>This month</th><th class="num">Used</th><th class="num hide-narrow">Allowance</th><th class="num">Left</th></tr></thead>
+                <tbody>
+                {% for r in rows %}
+                    <tr class="{{ r.state }}" data-name="{{ r.name|lower }}">
+                        <td class="name">{{ r.name }}{% if r.fetching %}<span class="live">fetching {{ r.fetching }}</span>{% endif %}{% if r.disabled %}<span class="live off">off</span>{% elif r.free_only %}<span class="live off">free only</span>{% endif %}</td>
+                        <td><div class="meter" title="{{ r.share }}%"><i style="width: {{ r.share }}%"></i></div></td>
+                        <td class="num">{{ number(r.used) }}</td>
+                        <td class="num hide-narrow">{{ number(r.allowance) }}</td>
+                        <td class="num left">{{ number(r.left) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="sheet empty">No clients yet. Add one: <code>PUT /admin/clients/&lt;name&gt;</code> with <code>{"monthly_checks": 1000}</code>.</div>
+        {% endif %}
+    </section>
+
+    <footer>This page reloads every minute. The same numbers as JSON: /admin/stats and /admin/clients.</footer>
+</main>
+<script>
+    (function () {
+        var filter = document.getElementById('filter');
+        if (!filter) { return; }
+        var rows = Array.prototype.slice.call(document.querySelectorAll('#clients tbody tr'));
+        var shown = document.getElementById('shown');
+        filter.addEventListener('input', function () {
+            var wanted = filter.value.trim().toLowerCase(), count = 0;
+            rows.forEach(function (row) {
+                var match = row.getAttribute('data-name').indexOf(wanted) !== -1;
+                row.style.display = match ? '' : 'none';
+                count += match ? 1 : 0;
+            });
+            shown.textContent = count + ' shown';
+        });
+    })();
+</script>
+</body>
+</html>

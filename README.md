@@ -1,0 +1,220 @@
+<p align="center">
+  <a href="https://www.firecrawl.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/firecrawl-light-wordmark.svg">
+      <img src="https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/firecrawl-wordmark.svg" alt="Firecrawl" height="56">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">Firecrawl fetcher for changedetection.io</h1>
+
+<p align="center">
+  Monitor the pages that block every other browser.<br>
+  A fetch method for <a href="https://changedetection.io">changedetection.io</a> that gets the page through <a href="https://www.firecrawl.dev">Firecrawl</a>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher/actions/workflows/test.yml"><img src="https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="https://pypi.org/project/changedetection.io-firecrawl-fetcher/"><img src="https://img.shields.io/pypi/v/changedetection.io-firecrawl-fetcher?color=FA5D19" alt="PyPI"></a>
+  <img src="https://img.shields.io/badge/licence-Apache--2.0-262626" alt="Apache-2.0">
+</p>
+
+![The Firecrawl page in changedetection.io: checks left, checks per day and which watches used them](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/overview.webp)
+
+## What it does
+
+Some sites answer a monitor with "403 Access denied", a captcha or an empty page, whatever browser or proxy you give it.
+[Firecrawl](https://www.firecrawl.dev) runs browsers that get past most of that. This plugin adds it to
+[changedetection.io](https://changedetection.io) as one more fetch method, next to the built-in ones:
+
+- **Pick it per watch**, only for the pages that need it. Everything else about the watch stays as it is: filters,
+  triggers, notifications, history.
+- **Screenshots and the [Visual Selector](https://changedetection.io/tutorials)** work, and so does
+  [restock and price detection](https://changedetection.io/tutorials). Browser Steps do not: Firecrawl gets one page, it
+  does not click through a site.
+- **One check is one Firecrawl credit**, also with the screenshot. The page is always fetched fresh, never from
+  Firecrawl's cache.
+- **A page in the sidebar** shows how many checks are left, how many each watch used, and warns on the icon when they
+  are running out.
+
+### A blocked watch offers the switch
+
+When a watch is refused with a 403 or 429, its row in the watch list offers Firecrawl right there:
+
+![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)
+
+One click shows what it costs, a second one switches the watch and checks it again:
+
+![The page that switches one watch to Firecrawl](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/enable.webp)
+
+## Install
+
+You need [changedetection.io](https://github.com/dgtlmoon/changedetection.io) 0.71.4 or newer and a Firecrawl API key
+([get one here](https://www.firecrawl.dev), there is a free plan).
+
+With Docker, in your `docker-compose.yml`:
+
+```yaml
+services:
+  changedetection:
+    image: ghcr.io/dgtlmoon/changedetection.io
+    environment:
+      - EXTRA_PACKAGES=changedetection.io-firecrawl-fetcher
+      - FIRECRAWL_API_KEY=fc-your-key
+```
+
+Without Docker:
+
+```bash
+pip install changedetection.io-firecrawl-fetcher
+FIRECRAWL_API_KEY=fc-your-key changedetection.io -d /path/to/datastore
+```
+
+Then open a watch, **Edit**, the **Request** tab, and choose **Firecrawl - for sites that block other browsers**.
+
+Installed without a key? The Firecrawl page in the sidebar tells you what to set.
+
+## Settings
+
+All of them are environment variables.
+
+| Variable | What it is for |
+|---|---|
+| `FIRECRAWL_API_KEY` | Your Firecrawl API key (starts with `fc-`). The only one that is needed. |
+| `FIRECRAWL_API_URL` | Where the Firecrawl API is. Default `https://api.firecrawl.dev`. Change it for a self-hosted Firecrawl or for the gateway below. |
+| `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. |
+| `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default: Firecrawl decides. `enhanced` gets past more, and costs more credits. |
+| `FIRECRAWL_WAIT_MS` | Milliseconds to let the page settle before it is read. Default `2000`. |
+| `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: a check that gets one of these from another fetch method is tried again with Firecrawl, without changing the watch. Default: off. |
+
+## Good to know
+
+- **When the checks run out**, a watch on Firecrawl shows an error until there are more. It is not quietly fetched
+  another way: the "Access denied" page of the site would be saved as if it were the page, and you would be told about
+  a change that never happened.
+- **The API key is never shown or logged.** The overview shows its first characters, error messages have it removed.
+- **"Enable Firecrawl" in the watch list** needs a changedetection.io with the `watch_list_error_actions` plugin hook.
+  On an older one everything else works, and you choose the fetch method in the watch's settings.
+- Only two calls of the Firecrawl API are used: `POST /v2/scrape` and `GET /v2/team/credit-usage`. Anything that
+  answers those the same way works as `FIRECRAWL_API_URL`.
+
+## The gateway: one Firecrawl account for many installs
+
+Run many installs of changedetection.io and you do not want your Firecrawl key in every one of them. The `gateway/`
+directory is a small server (Flask, MySQL) that sits between them and Firecrawl:
+
+- **The real key stays in the gateway.** Each install gets its own key, `BILLING_KEY`, which is its name signed by the
+  gateway's secret. A leaked one can spend that install's checks and nothing more, and can be turned off.
+- **It speaks Firecrawl's API**, the same two calls. An install only needs `FIRECRAWL_API_URL` and `BILLING_KEY`.
+- **It only passes on what this plugin sends**: other options, formats and actions are refused, timeouts are capped,
+  and there is a limit on fetches at the same time, per install and in all.
+- **It keeps a ledger**: what each install was given and what it spent.
+
+![The gateway's dashboard: credits this month, credits per day, and each client's checks](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/gateway.webp)
+
+### Start it
+
+```bash
+cd gateway
+cp .env.example .env      # your Firecrawl key, and three secrets: openssl rand -hex 32
+docker compose up -d      # the gateway and its MySQL
+```
+
+The dashboard is at `http://localhost:8080/` (any user name, `GATEWAY_ADMIN_SECRET` as the password). Keep the gateway
+on a private network, it is not meant to face the internet.
+
+### Give an install its checks
+
+```bash
+# 1. Say how many checks a month it has. Sending it again sets it again, it never adds up
+curl -X PUT http://localhost:8080/admin/clients/blue-otter \
+     -H "Authorization: Bearer $GATEWAY_ADMIN_SECRET" -H 'Content-Type: application/json' \
+     -d '{"monthly_checks": 3000, "manage_url": "https://example.com/account"}'
+
+# 2. Make its key
+docker compose exec firecrawl-gateway python -m firecrawl_gateway.keys blue-otter
+# blue-otter.3f9c...
+```
+
+```yaml
+# 3. In that install
+environment:
+  - EXTRA_PACKAGES=changedetection.io-firecrawl-fetcher
+  - FIRECRAWL_API_URL=http://firecrawl-gateway
+  - BILLING_KEY=blue-otter.3f9c...
+```
+
+The key is `name.HMAC-SHA256(name, GATEWAY_SIGNING_SECRET)`, so whatever starts your installs can make it without
+asking the gateway. `manage_url` is optional: it becomes the "Get more checks" button in that install.
+
+### How checks are counted
+
+Two tables, and neither is ever changed after a row is written:
+
+| Table | One row is |
+|---|---|
+| `firecrawl_gateway_credit_grants` | checks that were given: how many, why (`free`, `plan`, `topup`, `adjustment`), a reference, when they run out, a comment |
+| `firecrawl_gateway_credit_usages` | checks that were spent: how many, from which grant, when, what the site answered, a comment |
+
+What an install has left is always added up from those rows, no balance is stored anywhere. The rules:
+
+- **Monthly checks** are given the first time an install asks in a month. They can be spent in that month and the next
+  (`GATEWAY_PAID_CHECKS_LAST_MONTHS=2`), so what is not used rolls over once. A month without any request rolls over too.
+- **Free checks** (`GATEWAY_FREE_CHECKS_MONTH`, off by default) are given the same way, to every install with a signed
+  key, also one that nobody added. They are gone at the end of the month.
+- **What runs out first is spent first**, so nothing runs out that could have been used.
+- **A grant is given once.** Each has a reference that is unique for its install (`free:2027-01`, `plan:2027-01`, the id
+  of a payment). The database refuses the same one twice, so two requests at the same moment or a payment notification
+  that arrives twice cannot give checks twice.
+- **Raising** the monthly checks gives the difference at once. **Lowering** takes nothing back, the next month is the
+  first with the lower number.
+- A page that is still blocked (Firecrawl charges nothing) costs nothing. Months are calendar months in UTC.
+
+A top-up, safe to send more than once:
+
+```bash
+curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
+     -H "Authorization: Bearer $GATEWAY_ADMIN_SECRET" -H 'Content-Type: application/json' \
+     -d '{"amount": 500, "reference": "payment-8812", "comment": "500 extra checks"}'
+```
+
+### The gateway's API
+
+| | |
+|---|---|
+| `POST /v2/scrape`, `GET /v2/team/credit-usage` | For the installs, as Firecrawl's. `402` when an install has no checks left. |
+| `PUT /admin/clients/<name>` | `{"monthly_checks", "manage_url", "disabled"}`: make or set. |
+| `GET` / `DELETE /admin/clients/<name>` | Read or remove. The ledger rows stay. |
+| `POST /admin/clients/<name>/grants` | `{"amount", "reference", "comment", "months", "source"}`: give checks once. |
+| `GET /admin/clients/<name>/grants` | What can still be spent, grant by grant. |
+| `GET /admin/clients`, `GET /admin/stats` | Everybody, and the month's totals to compare with Firecrawl's own. |
+| `GET /` | The dashboard. `GET /healthz` for health checks. |
+
+Settings: `GATEWAY_DATABASE_URL`, `FIRECRAWL_API_KEY`, `GATEWAY_SIGNING_SECRET` and `GATEWAY_ADMIN_SECRET` are needed.
+The others, with their defaults, are at the top of [`gateway/firecrawl_gateway/__init__.py`](gateway/firecrawl_gateway/__init__.py).
+
+## Tests
+
+```bash
+pip install -e . -r gateway/requirements.txt pytest
+pytest tests/unit tests/gateway          # against a fake Firecrawl, no key needed
+```
+
+| Tests | What runs |
+|---|---|
+| `tests/unit` | The Firecrawl client and the usage log. |
+| `tests/gateway` | The gateway and its ledger. In CI with real MySQL 8.0 and 8.4 (`GATEWAY_TEST_DATABASE_URL`). |
+| `tests/app` | Real checks of real watches inside the `dgtlmoon/changedetection.io:latest` image, installed the way a user installs it. |
+| `tests/live` | The real Firecrawl API, nightly and on master, when the `FIRECRAWL_LIVE_API_KEY` secret is set. Use a free account without billing details for it. |
+
+CI also builds the gateway image and starts it from the example `docker-compose.yml`.
+
+## Licence and names
+
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Firecrawl and its logo belong to their owner and are used here to say what this plugin connects to. This project is
+not made or endorsed by Firecrawl. changedetection.io, its name and logo are not covered by the code's licence either.
+
+Made for [changedetection.io](https://changedetection.io), web page change detection and monitoring.

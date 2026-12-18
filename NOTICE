@@ -1,0 +1,13 @@
+changedetection.io Firecrawl fetcher
+Copyright Leigh Morresi and the changedetection.io contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Not covered by that licence:
+
+- "Firecrawl", the Firecrawl flame and the Firecrawl wordmark are trademarks of their owner. The files
+  changedetectionio_firecrawl_fetcher/static/firecrawl-flame.svg, docs/firecrawl-flame.svg,
+  docs/firecrawl-wordmark.svg and docs/firecrawl-light-wordmark.svg are their published brand assets
+  (https://www.firecrawl.dev/brand), unchanged, used here only to say which service this plugin talks to.
+  This project is not made, sponsored or endorsed by Firecrawl.
+- "changedetection.io", its logo and its domain are held by Leigh Morresi and are not licensed with this code.
