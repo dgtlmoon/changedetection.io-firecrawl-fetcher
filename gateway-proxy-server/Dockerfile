@@ -17,5 +17,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
 
 # One process: who is fetching right now is counted in memory. The threads are the requests that wait for Firecrawl,
 # the timeout is longer than the longest scrape
+# No control socket: gunicorn would put it in the home folder, which this user does not have, and nothing here uses it
 CMD ["gunicorn", "--workers", "1", "--threads", "128", "--worker-class", "gthread", "--timeout", "400", \
-     "--bind", "0.0.0.0:80", "--access-logfile", "-", "firecrawl_gateway.wsgi:app"]
+     "--bind", "0.0.0.0:80", "--access-logfile", "-", "--no-control-socket", "firecrawl_gateway.wsgi:app"]
