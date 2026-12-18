@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ name }} · Firecrawl gateway</title>
+{% include '_gateway_style.html' %}
+</head>
+<body>
+<main>
+    <header class="rise" style="--i: 0">
+        <div>
+            <a class="crumb" href="{{ url_for('dashboard') }}">&larr; all clients</a>
+            <h1>{{ name }}{% if not client %} <em>not added</em>{% elif client.disabled %} <em>off</em>{% endif %}</h1>
+            <p class="sub">{{ number(balance.left) }} checks left of {{ number(balance.given) }} given{% if client %} · {{ number(client.monthly_checks) }} a month{% endif %}</p>
+        </div>
+    </header>
+
+    <section class="rise" style="--i: 1">
+        <h2>Grants that can be spent <small>what runs out first is spent first</small></h2>
+        {% if done %}<div class="note">{{ done }}</div>{% endif %}
+        {% if error %}<div class="note error">{{ error }}</div>{% endif %}
+        {% if grants %}
+        <div class="sheet">
+            <table>
+                <thead><tr><th>Given</th><th>Why</th><th class="num">Amount</th><th class="num">Left</th><th class="hide-narrow">Runs out</th><th class="hide-narrow">Comment</th><th class="num">Take it back</th></tr></thead>
+                <tbody>
+                {% for g in grants %}
+                    <tr>
+                        <td class="name">{{ g.created_at.strftime('%d %b %Y') }}</td>
+                        <td class="name" title="{{ g.reference }}">{{ g.source }}</td>
+                        <td class="num">{{ number(g.amount) }}</td>
+                        <td class="num left">{{ number([g.left, 0]|max) }}</td>
+                        <td class="name hide-narrow">{{ g.expires_at.strftime('%d %b %Y') if g.expires_at else 'never' }}</td>
+                        <td class="name hide-narrow">{{ g.comment or '' }}</td>
+                        <td class="num">
+                            <form class="cancel" method="post" action="{{ url_for('dashboard_cancel_grant', name=name) }}">
+                                <input type="hidden" name="token" value="{{ form_token }}">
+                                <input type="hidden" name="grant_id" value="{{ g.id }}">
+                                <input name="comment" maxlength="80" placeholder="why" aria-label="Why it is cancelled">
+                                <button type="submit" title="The {{ number([g.left, 0]|max) }} that are left are taken back. What was spent stays spent">Cancel</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="sheet empty">Nothing that can be spent.</div>
+        {% endif %}
+    </section>
+
+    {% if cancelled %}
+    <section class="rise" style="--i: 2">
+        <h2>Cancelled <small>taken back, for the record</small></h2>
+        <div class="sheet">
+            <table>
+                <thead><tr><th>When (UTC)</th><th>Why it was given</th><th class="num">Was</th><th class="num">Taken back</th><th>Comment</th></tr></thead>
+                <tbody>
+                {% for c in cancelled %}
+                    <tr>
+                        <td class="name">{{ c.at.strftime('%d %b %Y %H:%M') }}</td>
+                        <td class="name" title="{{ c.reference }}">{{ c.source }}</td>
+                        <td class="num">{{ number(c.amount) }}</td>
+                        <td class="num">{{ number(c.credits) }}</td>
+                        <td class="name">{{ c.comment or '' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <footer>The same as JSON: /admin/clients/{{ name }}/grants</footer>
+</main>
+</body>
+</html>

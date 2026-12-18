@@ -29,10 +29,9 @@ def make_gateway(fake, tmp_path, **more):
     # A database that is kept between tests (MySQL) starts each one empty
     from firecrawl_gateway import store
     with app.store.engine.begin() as connection:
-        connection.execute(store.usages.delete())
-        connection.execute(store.fetch_errors.delete())
-        connection.execute(store.grants.delete())
-        connection.execute(store.clients.delete())
+        for table in (store.usages, store.cancelled, store.fetch_errors, store.grants, store.clients):
+            connection.execute(table.delete())
+    app.store._ids.clear()
     return app
 
 

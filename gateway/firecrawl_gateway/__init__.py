@@ -12,6 +12,7 @@ and an admin API for whoever looks after the clients (Authorization: Bearer <GAT
     PUT    /admin/clients/<name>   {"monthly_checks": 3000, "manage_url": "https://...", "disabled": false}   make or set
     GET    /admin/clients/<name>
     POST   /admin/clients/<name>/grants   {"amount": 500, "reference": "payment id", "comment": "..."}   a top-up, once
+    DELETE /admin/clients/<name>/grants/<id>   {"comment": "refunded"}   take a grant back
     GET    /admin/clients/<name>/grants   what can still be spent, grant by grant
     DELETE /admin/clients/<name>
     GET    /admin/clients
@@ -364,7 +365,30 @@ def create_app(settings=None):
             if granted:
                 logger.info('client %s was given %s checks (%s)', name, amount, source)
             return jsonify({'success': True, 'granted': granted, 'grant': _grant(store.get_grant(name, reference))})
-        return jsonify({'success': True, 'grants': [_grant(g) for g in store.open_grants(name, now)], **store.balance(name, now)})
+        return jsonify({'success': True, 'grants': [_grant(g) for g in store.open_grants(name, now)],
+                        'cancelled': [{'grant_id': c['grant_id'], 'at': _iso(c['at']), 'credits': c['credits'], 'comment': c['comment'],
+                                       'reference': c['reference'], 'source': c['source'], 'amount': c['amount']} for c in store.cancelled_grants(name)],
+                        **store.balance(name, now)})
+
+    @app.delete('/admin/clients/<name>/grants/<int:grant_id>')
+    def admin_cancel_grant(name, grant_id):
+        """Take a grant back, for a refund or a chargeback: {"comment": "..."} is optional. What is left of it can
+        no longer be spent, what was spent from it stays spent. 404 when it is not this client's, was already
+        cancelled or has run out: sending it again changes nothing."""
+        if not is_admin():
+            return refuse(401, 'Unauthorized')
+        if not keys.valid_name(name):
+            return refuse(400, 'A name is letters, digits, dots, dashes and underscores, at most 190 of them')
+        body = request.get_json(silent=True)
+        comment = body.get('comment') if isinstance(body, dict) else None
+        if comment is not None and not isinstance(comment, str):
+            return refuse(400, '"comment" must be text')
+        with lock:
+            done = store.cancel_grant(name, grant_id, utcnow(), comment)
+        if not done:
+            return refuse(404, 'No such grant that can still be spent from')
+        logger.info('grant %s of client %s was cancelled, %s checks taken back', grant_id, name, done['credits'])
+        return jsonify({'success': True, 'credits_taken_back': done['credits'], **store.balance(name, utcnow())})
 
     @app.get('/admin/clients')
     def admin_clients():
@@ -464,6 +488,38 @@ def create_app(settings=None):
             return back('done', f'{name} already has these, nothing more was given')
         logger.info('client %s was given %s checks on the dashboard', name, amount)
         return back('done', f'{name} was given {amount:,} checks')
+
+    @app.get('/client/<name>')
+    def dashboard_client(name):
+        """One client's grants, each with a button that takes it back."""
+        answer = dashboard_login()
+        if answer:
+            return answer
+        if not keys.valid_name(name) or not store.client_id(name, make=False):
+            return Response('No such client.', 404)
+        now = utcnow()
+        client = store.get_client(name)
+        if client:
+            ensure(client, now)
+        return render_template('client.html', name=name, client=client, grants=store.open_grants(name, now), balance=store.balance(name, now),
+                               cancelled=store.cancelled_grants(name), form_token=form_token, number=lambda n: f'{n:,}',
+                               done=request.args.get('done', '')[:200], error=request.args.get('error', '')[:200])
+
+    @app.post('/client/<name>/cancel-grant')
+    def dashboard_cancel_grant(name):
+        answer = dashboard_login()
+        if answer:
+            return answer
+        if not hmac.compare_digest(request.form.get('token', '').encode(), form_token.encode()):
+            return Response('This form is too old, open the dashboard again.', 400)
+        grant_id = request.form.get('grant_id', '')
+        with lock:
+            done = store.cancel_grant(name, int(grant_id), utcnow(), request.form.get('comment', '').strip() or 'cancelled on the dashboard') \
+                if keys.valid_name(name) and grant_id.isdigit() else None
+        if not done:
+            return redirect(url_for('dashboard_client', name=name, error='That grant was already cancelled or has run out'), 303)
+        logger.info('grant %s of client %s was cancelled on the dashboard, %s checks taken back', grant_id, name, done['credits'])
+        return redirect(url_for('dashboard_client', name=name, done=f"Cancelled, {done['credits']:,} checks were taken back"), 303)
 
     @app.get('/')
     def dashboard():

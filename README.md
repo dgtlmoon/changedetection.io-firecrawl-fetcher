@@ -90,8 +90,10 @@ All of them are environment variables.
 ### Automatically switch to Firecrawl on 403
 
 A switch on the Firecrawl page, off by default. With it on, a check of any watch that a site refuses is tried again
-through Firecrawl straight away. The watch itself is not changed, and each such check uses one Firecrawl check. With
-it off, only the watches that have Firecrawl as their fetch method use it.
+through Firecrawl straight away. If Firecrawl gets the page, the watch's fetch method is set to Firecrawl, so its next
+checks go straight there without being refused first. If Firecrawl is refused too, the watch stays as it is. The
+Firecrawl page lists every watch that was switched this way, each with a "Switch back". With the switch off, only the
+watches that have Firecrawl as their fetch method use it.
 
 **To be implemented:** switching only after two or more 403s or 429s in a row, so that one refused check does not use
 a Firecrawl check. changedetection.io does not keep what its earlier fetches of a watch answered, so this first needs a
@@ -106,6 +108,9 @@ fetch log in changedetection.io itself, as its own pull request there.
 - **"Enable Firecrawl" in the watch list** needs a changedetection.io with the `watch_list_error_actions` plugin hook.
   On an older one everything else works, and you choose the fetch method in the watch's settings. It is not offered
   when there is no key or no checks are left.
+- **When this plugin is removed**, the watches that have Firecrawl as their fetch method are checked with
+  changedetection.io's plain fetcher. Nothing is changed in them: set their fetch method yourself, or put the plugin
+  back and they use Firecrawl again.
 - Only two calls of the Firecrawl API are used: `POST /v2/scrape` and `GET /v2/team/credit-usage`. Anything that
   answers those the same way works as `FIRECRAWL_API_URL`.
 
@@ -197,7 +202,8 @@ curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
 | `PUT /admin/clients/<name>` | `{"monthly_checks", "manage_url", "disabled"}`: make or set. |
 | `GET` / `DELETE /admin/clients/<name>` | Read or remove. The ledger rows stay. |
 | `POST /admin/clients/<name>/grants` | `{"amount", "reference", "comment", "months", "source"}`: give checks once. |
-| `GET /admin/clients/<name>/grants` | What can still be spent, grant by grant. |
+| `GET /admin/clients/<name>/grants` | What can still be spent, grant by grant, and what was cancelled. |
+| `DELETE /admin/clients/<name>/grants/<id>` | `{"comment"}`: take a grant back after a refund or chargeback. What is left of it can no longer be spent, what was spent stays spent. Also a button on the dashboard, on the client's page. |
 | `GET /admin/clients`, `GET /admin/stats` | Everybody, and the month's totals to compare with Firecrawl's own. |
 | `GET /admin/fetch-errors` | Every fetch that did not end with a page, the newest first. `?maybe_charged=1`: the ones Firecrawl may have charged for although no answer arrived. |
 | `GET /` | The dashboard: usage, a form to give any client checks, and the failed fetches. `GET /healthz` for health checks. |

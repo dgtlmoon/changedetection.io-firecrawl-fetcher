@@ -341,13 +341,13 @@ def test_whatever_happens_no_grant_is_spent_past_what_it_gave(fake, tmp_path):
     for u in usages:
         if u['grant_id'] is not None:
             g = grants[u['grant_id']]
-            assert g['client'] == u['client'], "taken from another client's grant"
+            assert g['client_id'] == u['client_id'], "taken from another client's grant"
             assert g['expires_at'] is None or u['at'] < g['expires_at'], 'taken from a grant that had run out'
             taken[g['id']] = taken.get(g['id'], 0) + u['credits']
     assert taken and all(0 < amount <= grants[g]['amount'] for g, amount in taken.items()), 'a grant was spent past what it gave'
     for name in names:
-        assert sum(u['credits'] for u in usages if u['client'] == name) == spent[name], 'every credit that was spent is on record, once'
-    assert len({(g['client'], g['reference']) for g in grants.values()}) == len(grants)
+        assert sum(u['credits'] for u in usages if u['client_id'] == st.client_id(name)) == spent[name], 'every credit that was spent is on record, once'
+    assert len({(g['client_id'], g['reference']) for g in grants.values()}) == len(grants)
 
 
 def test_checks_are_given_on_the_dashboard(fake, tmp_path, at):
@@ -438,3 +438,97 @@ def test_the_fetch_error_log_forgets_after_three_months_and_never_breaks_a_reque
     # A database that is gone while the log is written
     monkeypatch.setattr(app.store, 'engine', None)
     app.store.log_fetch_error('otter', 'timeout')
+
+
+def test_a_grant_is_taken_back_after_a_refund(fake, tmp_path, at):
+    import base64
+    import re
+    http = make_gateway(fake, tmp_path).test_client()
+    at(JAN)
+    http.put('/admin/clients/otter', json={'monthly_checks': 2}, headers=ADMIN)
+    http.put('/admin/clients/fox', json={'monthly_checks': 2}, headers=ADMIN)
+    bought = http.post('/admin/clients/otter/grants', json={'amount': 10, 'reference': 'payment-1', 'months': 0}, headers=ADMIN).json['grant']['id']
+    # Monthly checks run out first: three scrapes take 2 of those and 1 of what was bought
+    for _ in range(3):
+        assert scrape(http, 'otter') == 200
+    assert left(http, 'otter') == 9
+
+    assert http.delete(f'/admin/clients/otter/grants/{bought}').status_code == 401
+    assert http.delete(f'/admin/clients/fox/grants/{bought}', headers=ADMIN).status_code == 404, "not through another client's name"
+    answer = http.delete(f'/admin/clients/otter/grants/{bought}', json={'comment': 'refunded, order 77'}, headers=ADMIN).json
+    assert answer['credits_taken_back'] == 9 and answer['left'] == 0
+    assert scrape(http, 'otter') == 402
+    assert http.delete(f'/admin/clients/otter/grants/{bought}', headers=ADMIN).status_code == 404, 'once'
+
+    listed = http.get('/admin/clients/otter/grants', headers=ADMIN).json
+    assert 'payment-1' not in [g['reference'] for g in listed['grants']]
+    assert [(c['reference'], c['amount'], c['credits'], c['comment']) for c in listed['cancelled']] == [('payment-1', 10, 9, 'refunded, order 77')]
+    # The one check that was spent from it is still on record as spent, and the reference stays used
+    assert http.get('/admin/stats', headers=ADMIN).json['by_client']['otter'] == {'credits': 3, 'scrapes': 3}
+    assert http.post('/admin/clients/otter/grants', json={'amount': 10, 'reference': 'payment-1'}, headers=ADMIN).json['granted'] is False
+    at(FEB)
+    assert left(http, 'otter') == 2, "next month's own checks are there as always"
+
+    # The same on the dashboard: the client's page has a button for each grant
+    login = {'Authorization': 'Basic ' + base64.b64encode(b'anyone:admin-secret-for-tests').decode()}
+    assert '/client/otter' in http.get('/', headers=login).get_data(as_text=True)
+    page = http.get('/client/otter', headers=login).get_data(as_text=True)
+    assert 'refunded, order 77' in page and http.get('/client/otter').status_code == 401 and http.get('/client/nobody', headers=login).status_code == 404
+    token = re.search(r'name="token" value="([0-9a-f]{64})"', page).group(1)
+    # Listed in the order they are spent: January's monthly checks (used up) and then February's
+    plan = re.findall(r'name="grant_id" value="(\d+)"', page)[-1]
+    assert http.post('/client/otter/cancel-grant', data={'grant_id': plan, 'token': 'f' * 64}, headers=login).status_code == 400
+    assert http.post('/client/otter/cancel-grant', data={'grant_id': plan, 'token': token}).status_code == 401
+    done = http.post('/client/otter/cancel-grant', data={'grant_id': plan, 'token': token, 'comment': 'chargeback'}, headers=login)
+    assert done.status_code == 303 and 'done=Cancelled' in done.headers['Location'] and left(http, 'otter') == 0
+    again = http.post('/client/otter/cancel-grant', data={'grant_id': plan, 'token': token}, headers=login)
+    assert 'error=' in again.headers['Location']
+    assert left(http, 'fox') == 4, "nobody else's: January's that rolled over and February's"
+
+
+def test_the_database_itself_refuses_rows_that_point_at_nothing(fake, tmp_path):
+    """Foreign keys, on MySQL and on SQLite: the ledger cannot hold a row for a client or a grant that is not there,
+    and nothing that a row points at can be deleted."""
+    from sqlalchemy.exc import IntegrityError
+    app = make_gateway(fake, tmp_path)
+    st, now = app.store, ledger.utcnow()
+    st.grant('otter', 5, 'topup', 'payment-1', ledger.period_of(now))
+    st.spend('otter', 1, now=now)
+    grant_id, client_id = st.get_grant('otter', 'payment-1')['id'], st.client_id('otter')
+    attempts = (
+        ledger.usages.insert().values(client_id=999999, scrape='x', at=now, credits=1),
+        ledger.usages.insert().values(client_id=client_id, grant_id=999999, scrape='x', at=now, credits=1),
+        ledger.grants.insert().values(client_id=999999, amount=1, source='topup', reference='r', period='2027-01', created_at=now),
+        ledger.cancelled.insert().values(grant_id=999999, client_id=client_id, at=now, credits=0),
+        ledger.fetch_errors.insert().values(client_id=999999, at=now, kind='timeout', provider='firecrawl', maybe_charged=False),
+        ledger.grants.delete().where(ledger.grants.c.id == grant_id),
+        ledger.clients.delete().where(ledger.clients.c.id == client_id),
+    )
+    for statement in attempts:
+        with pytest.raises(IntegrityError):
+            with st.engine.begin() as connection:
+                connection.execute(statement)
+    assert st.balance('otter', now) == {'given': 5, 'left': 4}
+
+
+def test_what_a_request_asks_the_database_is_answered_from_an_index(fake, tmp_path):
+    """The usages table gets tall. On MySQL: neither question that every request asks reads the table from end to end."""
+    app = make_gateway(fake, tmp_path)
+    st, now = app.store, ledger.utcnow()
+    if st.engine.dialect.name != 'mysql':
+        pytest.skip('EXPLAIN is read for MySQL only')
+    from sqlalchemy import text
+    for n in range(40):
+        st.grant(f'c{n % 4}', 50, 'topup', f'p{n}', ledger.period_of(now))
+        st.spend(f'c{n % 4}', 3, now=now)
+    client_id, grant_id = st.client_id('c1'), st.get_grant('c1', 'p1')['id']
+    questions = {
+        'open grants of a client': f"SELECT * FROM firecrawl_gateway_credit_grants WHERE client_id = {client_id} AND (expires_at IS NULL OR expires_at > NOW())",
+        'spent from a grant': f"SELECT grant_id, SUM(credits) FROM firecrawl_gateway_credit_usages WHERE grant_id IN ({grant_id}) GROUP BY grant_id",
+        'usage of a client in a period': f"SELECT SUM(credits) FROM firecrawl_gateway_credit_usages WHERE client_id = {client_id} AND at >= '2020-01-01' AND at < '2099-01-01'",
+    }
+    with st.engine.connect() as connection:
+        for what, sql in questions.items():
+            plan = connection.execute(text('EXPLAIN ' + sql)).mappings().all()
+            assert all(row['key'] for row in plan), f'{what}: no index used, {plan}'
+            assert all(row['type'] != 'ALL' for row in plan), f'{what}: reads the whole table, {plan}'

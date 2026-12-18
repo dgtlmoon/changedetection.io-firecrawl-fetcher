@@ -42,6 +42,10 @@ class fetcher(Fetcher):
             data = client.scrape(body)
         except client.FirecrawlOutOfChecks as e:
             usage.note_out_of_checks(e.manage_url)
+            plugin.took_over_done(watch_uuid, got_the_page=False)
+            raise
+        except Exception:
+            plugin.took_over_done(watch_uuid, got_the_page=False)
             raise
         page = client.read_scrape(data)
 
@@ -55,6 +59,9 @@ class fetcher(Fetcher):
 
         screenshot = client.download_screenshot(page['screenshot_url'])
         status_code = page['status_code']
+        # Took over from a fetch method that was refused: with the page in hand the watch is switched for good
+        # fallback_from: core sets it on a fetcher that retries what another one failed at
+        plugin.took_over_done(watch_uuid, got_the_page=bool(getattr(self, 'fallback_from', None)) and status_code == 200 and bool(page['html'].strip()))
         # The site's own answer, the same as the other fetchers
         if status_code != 200 and not ignore_status_codes:
             raise Non200ErrorCodeReceived(url=url, status_code=status_code, screenshot=screenshot, xpath_data=page['xpath_data'],

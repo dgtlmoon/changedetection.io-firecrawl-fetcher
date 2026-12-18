@@ -123,7 +123,8 @@ def save_settings():
     if not datastore:
         abort(503)
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')))
-    flash('Firecrawl now takes over when a site answers 403.' if fallback_codes() else 'Firecrawl is only used by the watches that have it as their fetch method.')
+    flash('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
+          else 'Firecrawl is only used by the watches that have it as their fetch method.')
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -140,7 +141,14 @@ def overview():
     peak = max((d['checks'] for d in summary['per_day']), default=0) or 1
     days = [{'label': time.strftime('%-d %b', time.gmtime(d['day'])), 'checks': d['checks'], 'height': round(d['checks'] / peak * 100)}
             for d in summary['per_day']]
-    return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, **context)
+    switched = []
+    for entry in reversed(settings.load(datastore.datastore_path if datastore else None).get('switched') or []):
+        watch = datastore.data['watching'].get(entry.get('uuid'))
+        # Only while it still is on Firecrawl: changed by hand since, it is no longer ours to show
+        if watch and _watch_uses_firecrawl(watch):
+            switched.append({'uuid': entry['uuid'], 'label': watch.label, 'when': _when(entry.get('at')), 'was': entry.get('was'),
+                             'status_code': entry.get('status_code')})
+    return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, switched=switched, **context)
 
 
 @hookimpl
@@ -205,8 +213,56 @@ def select_fetch_backend(watch, datastore, backend_name, failed_fetch, tried):
     if not config.is_configured() or usage.level() == 'out':
         return None
     if getattr(failed_fetch, 'status_code', None) in codes:
+        # Remembered until the Firecrawl fetch of this check is over, see took_over_done()
+        _taking_over[watch.get('uuid')] = {'was': backend_name, 'status_code': failed_fetch.status_code}
         return {'backend': FETCHER_NAME, 'priority': 10}
     return None
+
+
+# watch uuid -> what Firecrawl is taking over from, for the check that is running now
+_taking_over = {}
+SWITCHED_KEPT = 200
+
+
+def took_over_done(uuid, got_the_page):
+    """The Firecrawl fetch of a check is over. When it was taking over from a fetch method that a site refused and
+    it got the page, the watch's own fetch method becomes Firecrawl: its next checks go straight there, without
+    being refused first. When Firecrawl did not get the page either, the watch stays as it is.
+
+    Not for a watch that reached Firecrawl by its own setting, its group or the system default: nothing was taken
+    over there. What was switched is kept for the Firecrawl page, so nothing changes without being shown."""
+    was = _taking_over.pop(uuid, None)
+    if not was or not got_the_page or not datastore:
+        return False
+    watch = datastore.data['watching'].get(uuid)
+    if not watch or watch.get('fetch_backend') == FETCHER_NAME:
+        return False
+    before = watch.get('fetch_backend')
+    watch['fetch_backend'] = FETCHER_NAME
+    watch.commit()
+    switched = settings.load(datastore.datastore_path).get('switched') or []
+    switched.append({'uuid': uuid, 'at': int(time.time()), 'was': before or was['was'], 'status_code': was['status_code']})
+    settings.save(datastore.datastore_path, switched=switched[-SWITCHED_KEPT:])
+    from loguru import logger
+    logger.info(f"Firecrawl: watch {uuid} was refused with {was['status_code']} and Firecrawl got the page, its fetch method is now Firecrawl")
+    return True
+
+
+@blueprint.route('/switch-back/<string:uuid>', methods=['POST'])
+def switch_back(uuid):
+    """Undo for one watch that was switched automatically: back to the fetch method it had."""
+    if not datastore:
+        abort(503)
+    switched = settings.load(datastore.datastore_path).get('switched') or []
+    mine = next((entry for entry in reversed(switched) if entry.get('uuid') == uuid), None)
+    watch = datastore.data['watching'].get(uuid)
+    if not mine or not watch:
+        abort(404)
+    watch['fetch_backend'] = mine.get('was') or 'system'
+    watch.commit()
+    settings.save(datastore.datastore_path, switched=[entry for entry in switched if entry.get('uuid') != uuid])
+    flash('That watch has the fetch method it had before.')
+    return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
 _BLOCKED = re.compile(r'\b(403|429)\b')

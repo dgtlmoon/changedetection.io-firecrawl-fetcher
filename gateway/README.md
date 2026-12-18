@@ -77,12 +77,31 @@ against real MySQL in CI.
 | A top-up is sent for a misspelt name and silently goes to nobody | Refused with a 404 |
 | Amounts that do not fit the column | Refused above 100,000,000 |
 
+### Built to get tall
+
+The usages table is by far the biggest, and a few clients write most of it. Its rows are numbers only: a client is its
+id, its name is in the clients table and nowhere else. Every reference between tables is a foreign key that the
+database enforces (`ON DELETE RESTRICT`), so a row cannot point at a client or grant that is not there, and nothing
+the books rest on can be deleted. A removed client keeps its row and is marked as not added.
+
+| What is asked | Index that answers it |
+|---|---|
+| A client's open grants (every request) | `credit_grants (client_id, expires_at)` |
+| What was spent from a grant (every request) | `credit_usages (grant_id, credits)`, the sum is read from the index alone |
+| A client's usage in a period | `credit_usages (client_id, at, credits)` |
+| Usage per day, all clients | `credit_usages (at)` |
+
+The tests read MySQL's `EXPLAIN` for the first three and fail when one reads the whole table.
+
+There is no migration from the first layout, which had the client's name in every row: start with an empty database.
+
 ### Known limits
 
 - **One process.** Who is fetching right now is counted in memory, so the gateway runs as one process (the Dockerfile
   does that). Two copies behind a load balancer could each let the last check through.
-- **Nothing can be taken back yet.** There is no way to cancel a grant after a refund or chargeback, other than
-  turning the client off.
+- **A cancelled grant only takes back what is left.** Cancelling a grant (a refund, a chargeback) is one row in
+  `firecrawl_gateway_cancelled_grants`, the grant's own row is never changed. Checks that were already spent from it
+  are not charged to the client's other grants.
 - **A timeout can cost you a credit.** If the upstream fetched the page and charged for it but the answer never
   arrived, the install is not charged. Every such fetch is written to the fetch error log
   (`firecrawl_gateway_fetch_error_log`, kept 90 days) and marked "maybe charged". The dashboard counts them, and

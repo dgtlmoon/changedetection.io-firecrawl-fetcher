@@ -58,11 +58,35 @@ services:
             <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
             <span>
                 <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }}</strong>
-                <small>When any watch is refused by a site, that check is tried again through Firecrawl, without changing the watch. Uses one check each time. Off: only the watches that have Firecrawl as their fetch method use it.</small>
+                <small>When any watch is refused by a site, that check is tried again through Firecrawl. If Firecrawl gets the page, the watch's fetch method is set to Firecrawl, so its next checks go straight there. The watches it switched are listed below, each with an undo. Off: only the watches that have Firecrawl as their fetch method use it.</small>
             </span>
         </label>
         <button type="submit" class="fc-cta fc-cta-small">Save</button>
     </form>
+
+    {% if switched %}
+    <div class="fc-card fc-wide fc-rise" style="--i: 6" id="fc-switched">
+        <h3>Switched to Firecrawl automatically</h3>
+        <table class="fc-table">
+            <thead><tr><th>Watch</th><th class="num">Was refused with</th><th class="num">When</th><th class="num"></th></tr></thead>
+            <tbody>
+            {% for w in switched %}
+                <tr>
+                    <td><a href="{{ url_for('ui.ui_edit.edit_page', uuid=w.uuid) }}#request">{{ w.label }}</a></td>
+                    <td class="num">{{ w.status_code or '' }}</td>
+                    <td class="num">{{ w.when }}</td>
+                    <td class="num">
+                        <form method="POST" action="{{ url_for(plugin_id ~ '.switch_back', uuid=w.uuid) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="fc-link-button">Switch back</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
 
     <div class="fc-card fc-wide fc-rise" style="--i: 6">
         <h3>Where the checks went</h3>

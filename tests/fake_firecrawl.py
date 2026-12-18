@@ -44,6 +44,11 @@ class FakeFirecrawl:
         def unauthorized():
             return request.headers.get('Authorization') != f'Bearer {fake.key}'
 
+        @app.get('/blocked/<path:anything>')
+        def blocked(anything):
+            """Not Firecrawl's: a site that refuses whoever asks it directly, to fetch with another fetch method"""
+            return 'Access denied', 403
+
         @app.post('/v2/scrape')
         def scrape():
             body = request.get_json(silent=True) or {}
