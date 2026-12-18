@@ -22,7 +22,7 @@ and a dashboard at / for a browser (any user name, the admin secret as the passw
 
 Settings, all environment variables:
 
-    GATEWAY_DATABASE_URL                needed, e.g. mysql+pymysql://user:password@mysql/firecrawl_gateway
+    FIRECRAWL_GATEWAY_DATABASE_URL      needed, e.g. mysql+pymysql://user:password@mysql/firecrawl_gateway
     FIRECRAWL_API_KEY                   needed, the real key
     GATEWAY_SIGNING_SECRET              needed, billing keys are signed with it
     GATEWAY_ADMIN_SECRET                needed, for /admin
@@ -57,7 +57,7 @@ from .store import Store, add_months, month_of, period_of, utcnow
 
 logger = logging.getLogger('firecrawl_gateway')
 
-NEEDED = ('GATEWAY_DATABASE_URL', 'FIRECRAWL_API_KEY', 'GATEWAY_SIGNING_SECRET', 'GATEWAY_ADMIN_SECRET')
+NEEDED = ('FIRECRAWL_GATEWAY_DATABASE_URL', 'FIRECRAWL_API_KEY', 'GATEWAY_SIGNING_SECRET', 'GATEWAY_ADMIN_SECRET')
 DEFAULTS = {
     'GATEWAY_FREE_CHECKS_MONTH': '0',
     'GATEWAY_FREE_MANAGE_URL': '',
@@ -107,7 +107,7 @@ def create_app(settings=None):
     paid_months = max(1, int(conf['GATEWAY_PAID_CHECKS_LAST_MONTHS']))
 
     app = Flask(__name__)
-    store = Store(conf['GATEWAY_DATABASE_URL'])
+    store = Store(conf['FIRECRAWL_GATEWAY_DATABASE_URL'])
     app.store = store
 
     places = threading.BoundedSemaphore(max_concurrent)

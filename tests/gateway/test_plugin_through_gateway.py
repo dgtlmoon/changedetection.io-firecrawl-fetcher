@@ -11,7 +11,7 @@ ADMIN = {'Authorization': 'Bearer admin-secret-for-tests'}
 
 @pytest.fixture
 def through_gateway(fake, tmp_path, firecrawl_env):
-    app = create_app({'GATEWAY_DATABASE_URL': f"sqlite:///{tmp_path / 'gateway.db'}", 'FIRECRAWL_API_KEY': fake.key, 'FIRECRAWL_API_URL': fake.url,
+    app = create_app({'FIRECRAWL_GATEWAY_DATABASE_URL': f"sqlite:///{tmp_path / 'gateway.db'}", 'FIRECRAWL_API_KEY': fake.key, 'FIRECRAWL_API_URL': fake.url,
                       'GATEWAY_SIGNING_SECRET': SIGNING, 'GATEWAY_ADMIN_SECRET': 'admin-secret-for-tests'})
     server, url = serve(app)
     # What the install is given: where the gateway is, and its billing key in place of a Firecrawl key

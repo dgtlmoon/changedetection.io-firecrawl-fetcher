@@ -22,7 +22,7 @@ def key_of(name):
 def make_gateway(fake, tmp_path, **more):
     database = os.getenv('GATEWAY_TEST_DATABASE_URL') or f"sqlite:///{tmp_path / 'gateway.db'}"
     app = create_app({
-        'GATEWAY_DATABASE_URL': database, 'FIRECRAWL_API_KEY': fake.key, 'FIRECRAWL_API_URL': fake.url,
+        'FIRECRAWL_GATEWAY_DATABASE_URL': database, 'FIRECRAWL_API_KEY': fake.key, 'FIRECRAWL_API_URL': fake.url,
         'GATEWAY_SIGNING_SECRET': SIGNING, 'GATEWAY_ADMIN_SECRET': 'admin-secret-for-tests',
         'GATEWAY_MAX_CONCURRENT_PER_CLIENT': '1', 'GATEWAY_QUEUE_SECONDS': '1', **more,
     })
@@ -52,7 +52,7 @@ def add(http, name, checks, **more):
 
 
 def test_settings_are_needed():
-    with pytest.raises(RuntimeError, match='GATEWAY_DATABASE_URL'):
+    with pytest.raises(RuntimeError, match='FIRECRAWL_GATEWAY_DATABASE_URL'):
         create_app({'FIRECRAWL_API_KEY': 'x'})
 
 

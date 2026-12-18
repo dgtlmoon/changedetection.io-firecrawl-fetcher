@@ -220,7 +220,7 @@ curl -X POST http://localhost:8080/admin/clients/blue-otter/grants \
 | `GET /admin/fetch-errors` | Every fetch that did not end with a page, the newest first. `?maybe_charged=1`: the ones Firecrawl may have charged for although no answer arrived. |
 | `GET /` | The dashboard: usage, a form to give any client checks, and the failed fetches. `GET /healthz` for health checks. |
 
-Settings: `GATEWAY_DATABASE_URL`, `FIRECRAWL_API_KEY`, `GATEWAY_SIGNING_SECRET` and `GATEWAY_ADMIN_SECRET` are needed.
+Settings: `FIRECRAWL_GATEWAY_DATABASE_URL`, `FIRECRAWL_API_KEY`, `GATEWAY_SIGNING_SECRET` and `GATEWAY_ADMIN_SECRET` are needed.
 The others, with their defaults, are at the top of [`gateway/firecrawl_gateway/__init__.py`](gateway/firecrawl_gateway/__init__.py).
 
 ## Tests

@@ -26,7 +26,7 @@ asks on a request is answered from one index:
     a client's usage in a period    credit_usages (client_id, at, credits)
     usage per day, all clients      credit_usages (at)
 
-MySQL (InnoDB) in production (GATEWAY_DATABASE_URL=mysql+pymysql://user:password@host/database), the tests also
+MySQL (InnoDB) in production (FIRECRAWL_GATEWAY_DATABASE_URL=mysql+pymysql://user:password@host/database), the tests also
 use SQLite with its foreign keys switched on. The tables are made at startup when they are not there.
 """
 import logging
