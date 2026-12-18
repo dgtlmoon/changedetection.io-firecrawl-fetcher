@@ -104,6 +104,23 @@ watches that have Firecrawl as their fetch method use it.
 a Firecrawl check. changedetection.io does not keep what its earlier fetches of a watch answered, so this first needs a
 fetch log in changedetection.io itself, as its own pull request there.
 
+### Sites that always go through Firecrawl
+
+For sites you already know are tough to fetch, put a text file named `firecrawl-hosts.txt` in the datastore, one
+hostname per line. `*` and `?` are wildcards, `#` starts a comment:
+
+```
+*.amazon.*
+www.costco.com
+*.example-shop.com     # also example-shop.com itself
+```
+
+A watch whose address matches is fetched through Firecrawl from its first check, without being refused first,
+whatever fetch method the watch has. Only the fetch method is overridden: the watch's processor (text, restock and
+price, or a plugin's) and its other settings work as before. The watch itself is not changed, so taking a line out
+of the file puts those watches back on their own fetch method. The file is read again when it
+changes, no restart, and the Firecrawl page lists the patterns in use. Without the file nothing happens.
+
 ## For an assistant (MCP)
 
 With changedetection.io's MCP server switched on, the plugin adds two tools to it. Both only read.

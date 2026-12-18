@@ -8,7 +8,7 @@ import time
 from changedetectionio.plugin_api import hookimpl
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from . import client, config, settings, usage
+from . import client, config, hosts, settings, usage
 
 PLUGIN_ID = 'firecrawl_fetcher'
 # Fetcher names must start with 'html_', this is what is stored in a watch's 'fetch_backend'
@@ -180,8 +180,16 @@ def overview():
         if watch and _watch_uses_firecrawl(watch):
             switched.append({'uuid': entry['uuid'], 'label': watch.label, 'when': _when(entry.get('at')), 'was': entry.get('was'),
                              'status_code': entry.get('status_code')})
+    # firecrawl-hosts.txt: each pattern, and how many watches it sends to Firecrawl
+    path = datastore.datastore_path if datastore else None
+    always = {pattern: 0 for pattern in hosts.patterns(path)}
+    if always:
+        for w in datastore.data['watching'].values():
+            pattern = hosts.matching(w.get('url'), path)
+            if pattern:
+                always[pattern] += 1
     return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, switched=switched,
-                           use_product_data=use_product_data(), **context)
+                           use_product_data=use_product_data(), always=always, hosts_file=hosts.FILE_NAME, **context)
 
 
 @hookimpl
@@ -245,7 +253,15 @@ def plugin_static_path():
 
 @hookimpl
 def select_fetch_backend(watch, datastore, backend_name, failed_fetch, tried):
-    """With FIRECRAWL_FALLBACK_STATUS_CODES set: a check that another fetcher got blocked on is retried with Firecrawl."""
+    """Before the fetch: a watch whose site is in firecrawl-hosts.txt goes through Firecrawl, whatever its fetch method
+    is. Only the fetcher: the watch's processor and everything else stay as they are.
+    After a refused fetch, with the switch on: that check is retried with Firecrawl."""
+    if failed_fetch is None:
+        if backend_name == FETCHER_NAME or FETCHER_NAME in tried or not config.is_configured() or usage.level() == 'out':
+            return None
+        if hosts.matching(watch.get('url'), getattr(datastore, 'datastore_path', None)):
+            return {'backend': FETCHER_NAME, 'priority': 5}
+        return None
     codes = fallback_codes()
     if not codes or failed_fetch is None or backend_name == FETCHER_NAME or FETCHER_NAME in tried:
         return None

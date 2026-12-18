@@ -300,6 +300,50 @@ def test_a_refused_watch_is_switched_to_firecrawl_once_firecrawl_got_the_page(cl
     assert not (plugin.settings.load(datastore.datastore_path).get('switched') or [])
 
 
+def test_a_site_in_the_hosts_file_goes_through_firecrawl(client, firecrawl):
+    import os
+    from urllib.parse import urlsplit
+
+    from changedetectionio_firecrawl_fetcher import hosts
+    datastore = client.application.config['DATASTORE']
+    watch = add_watch(client, backend='system')
+    watch['processor'] = 'text_json_diff'
+    host = urlsplit(watch['url']).hostname
+    path = os.path.join(datastore.datastore_path, hosts.FILE_NAME)
+    ask = lambda: plugin.select_fetch_backend(watch, datastore, 'html_requests', None, [])  # noqa: E731
+
+    assert ask() is None, 'no file, nothing happens'
+    check(client, watch)
+    assert not firecrawl.requests
+    assert 'id="fc-always"' not in client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+
+    with open(path, 'w') as f:
+        f.write(f'# tough to fetch\n{host[:-1]}?\n')
+    assert ask() == {'backend': FETCHER, 'priority': 5}
+    check(client, watch)
+    assert firecrawl.requests[-1]['json']['url'] == watch['url'], 'fetched through Firecrawl from the first check'
+    assert watch['fetch_backend'] == 'system', 'the watch itself is not changed'
+    html = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+    assert f'<code>{host[:-1]}?</code></td><td class="num">1<' in html.split('id="fc-always"')[1]
+
+    # Whatever fetch method the watch has, and only the fetcher: the processor is the watch's own
+    watch['fetch_backend'] = 'html_requests'
+    watch['processor'] = 'restock_diff'
+    assert ask() == {'backend': FETCHER, 'priority': 5}
+    sent = len(firecrawl.requests)
+    check(client, watch)
+    assert len(firecrawl.requests) == sent + 1
+    assert watch['fetch_backend'] == 'html_requests' and watch['processor'] == 'restock_diff'
+    # Already on Firecrawl: nothing to offer
+    assert plugin.select_fetch_backend(watch, datastore, FETCHER, None, []) is None
+    # The line taken out: back on the default
+    with open(path, 'w') as f:
+        f.write('somewhere-else.test\n')
+    os.utime(path, ns=(1, 1))
+    assert ask() is None
+    os.remove(path)
+
+
 def test_a_restock_watch_gets_firecrawls_price_when_the_page_has_none(client, firecrawl):
     """The fake's page has a price to read but no product data of its own, as Amazon's."""
     firecrawl.product = {'title': 'A product', 'variants': [{'id': 'x', 'price': {'amount': 40.99, 'currency': 'USD', 'formatted': '$40.99'},

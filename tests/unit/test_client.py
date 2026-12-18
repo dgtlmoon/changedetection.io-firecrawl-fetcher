@@ -127,6 +127,27 @@ def test_credit_usage(firecrawl_env, fake):
                                      'period_end': '2027-01-31T23:59:59Z', 'manage_url': None}
 
 
+def test_the_hosts_file(tmp_path):
+    from changedetectionio_firecrawl_fetcher import hosts
+    path = str(tmp_path)
+    assert hosts.matching('https://www.amazon.de/dp/1', path) is None, 'no file, nothing happens'
+    (tmp_path / hosts.FILE_NAME).write_text('# tough ones\n*.Amazon.*   # all of them\n\nwww.costco.com\nhttps://shop.example.org/some/page\n*.tickets.test\n')
+    assert hosts.patterns(path) == ['*.amazon.*', 'www.costco.com', 'shop.example.org', '*.tickets.test']
+    assert hosts.matching('https://www.amazon.de/dp/1', path) == '*.amazon.*'
+    assert hosts.matching('https://WWW.COSTCO.COM:443/p/1', path) == 'www.costco.com'
+    assert hosts.matching('https://costco.com/p/1', path) is None
+    assert hosts.matching('https://tickets.test/', path) == '*.tickets.test', 'the domain itself too'
+    assert hosts.matching('https://notamazon.de.evil.test/', path) is None
+    assert hosts.matching('not an address', path) is None
+    # Changed: read again
+    import os
+    (tmp_path / hosts.FILE_NAME).write_text('other.test\n')
+    os.utime(tmp_path / hosts.FILE_NAME, ns=(1, 1))
+    assert hosts.patterns(path) == ['other.test']
+    os.remove(tmp_path / hosts.FILE_NAME)
+    assert hosts.patterns(path) == []
+
+
 def test_keys_are_masked(firecrawl_env):
     firecrawl_env.setenv('FIRECRAWL_API_KEY', 'fc-0123456789abcdef')
     assert config.masked_key() == 'fc-01••••ef'

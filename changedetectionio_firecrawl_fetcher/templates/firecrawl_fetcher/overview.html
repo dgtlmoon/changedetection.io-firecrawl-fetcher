@@ -73,6 +73,21 @@ services:
         <button type="submit" class="fc-cta fc-cta-small">Save</button>
     </form>
 
+    {% if always %}
+    <div class="fc-card fc-wide fc-rise" style="--i: 6" id="fc-always">
+        <h3>Always through Firecrawl</h3>
+        <table class="fc-table">
+            <thead><tr><th>Site</th><th class="num">Watches</th></tr></thead>
+            <tbody>
+                {% for pattern, count in always.items() %}
+                <tr><td><code>{{ pattern }}</code></td><td class="num">{{ number(count) }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="fc-foot">From <code>{{ hosts_file }}</code> in the datastore. Whatever fetch method the watch has.</p>
+    </div>
+    {% endif %}
+
     {% if switched %}
     <div class="fc-card fc-wide fc-rise" style="--i: 6" id="fc-switched">
         <h3>Switched to Firecrawl automatically</h3>
