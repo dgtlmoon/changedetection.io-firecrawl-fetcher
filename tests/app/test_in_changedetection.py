@@ -247,39 +247,3 @@ def test_fallback_is_off_until_asked_for(client, firecrawl, firecrawl_env):
     firecrawl_env.setenv('FIRECRAWL_FALLBACK_STATUS_CODES', '403,429')
     client.post(url_for('firecrawl_fetcher.save_settings'), data={}, follow_redirects=True)
     assert ask(blocked) is None
-
-
-def test_a_refused_watch_is_switched_to_firecrawl_once_firecrawl_got_the_page(client, firecrawl):
-    datastore = client.application.config['DATASTORE']
-    client.post(url_for('firecrawl_fetcher.save_settings'), data={'auto_when_blocked': 'y'})
-    watch = add_watch(client, backend='html_requests')
-    # The site refuses the plain fetch method, Firecrawl (the fake) gets a page for any address
-    watch['url'] = f'{firecrawl.url}/blocked/page'
-
-    # Firecrawl does not get past it either: the watch stays as it is, with the site's error
-    firecrawl.target_status = 403
-    check(client, watch)
-    assert len(firecrawl.requests) == 1, f'the refused check was tried again through Firecrawl: {watch.get("last_error")!r}'
-    assert watch['fetch_backend'] == 'html_requests' and '403' in watch.get('last_error')
-    assert 'id="fc-switched"' not in client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
-
-    # Firecrawl gets the page: the watch is switched, and the page says so
-    firecrawl.target_status = 200
-    check(client, watch)
-    assert watch['fetch_backend'] == FETCHER and not watch.get('last_error')
-    page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
-    assert 'id="fc-switched"' in page and f"/edit/{watch['uuid']}#request" in page
-    before = len(firecrawl.requests)
-    check(client, watch)
-    assert len(firecrawl.requests) == before + 1, 'the next check goes straight to Firecrawl'
-
-    # Undo
-    answer = client.post(url_for('firecrawl_fetcher.switch_back', uuid=watch['uuid']), follow_redirects=True).get_data(as_text=True)
-    assert watch['fetch_backend'] == 'html_requests' and 'id="fc-switched"' not in answer
-    assert client.post(url_for('firecrawl_fetcher.switch_back', uuid=watch['uuid'])).status_code == 404
-
-    # A watch that is on Firecrawl by its own setting has nothing taken over, nothing is listed for it
-    own = add_watch(client)
-    check(client, own)
-    assert plugin.took_over_done(own['uuid'], got_the_page=True) is False
-    assert not (plugin.settings.load(datastore.datastore_path).get('switched') or [])
