@@ -66,6 +66,7 @@ def test_without_a_key_the_overview_says_what_to_set(client, live_server, firecr
         assert 'href="https://firecrawl.link/leigh" target="_blank" rel="noopener">Get a Firecrawl key</a>' in page
         assert 'href="https://firecrawl.link/leigh" target="_blank" rel="noopener">firecrawl.dev</a>' in page
         assert 'The links to Firecrawl are referral links' in page and 'www.firecrawl.dev' not in page
+        assert 'Get 10% off your first purchase with this link' in page
     # And the sidebar says so on every page
     sidebar = client.get(url_for('watchlist.index')).get_data(as_text=True)
     assert 'title="Firecrawl - not set up yet"' in sidebar and '<span class="action-badge">set up</span>' in sidebar
@@ -107,7 +108,7 @@ def test_a_check_through_firecrawl(client, firecrawl):
     assert 'title="Firecrawl GATEWAY connected"' in chip and 'is-ok' in chip
     assert firecrawl.url.split('//')[1] not in html and '••••' not in html
     # Set up through a gateway: no link to Firecrawl on the page, so nothing is said about referral links
-    assert 'firecrawl.link' not in html and 'www.firecrawl.dev' not in html and 'referral links' not in html
+    assert 'firecrawl.link' not in html and 'www.firecrawl.dev' not in html and 'referral links' not in html and '10% off' not in html
 
 
 def test_the_sites_own_error_is_the_watchs_error(client, firecrawl):

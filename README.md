@@ -50,7 +50,8 @@ with its flame, next to the built-in ones. Choose it and save, as with any other
 ## Install
 
 You need [changedetection.io](https://github.com/dgtlmoon/changedetection.io) 0.71.4 or newer and a Firecrawl API key
-([get one here](https://firecrawl.link/leigh), there is a free plan).
+([get one here](https://firecrawl.link/leigh), there is a free plan, and new users get 10% off their first purchase
+with this link).
 
 With Docker, in your `docker-compose.yml`:
 

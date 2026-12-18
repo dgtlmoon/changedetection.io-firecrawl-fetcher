@@ -23,7 +23,7 @@ services:
   changedetection:
     environment:
       - <b>FIRECRAWL_API_KEY=fc-your-key</b></pre>
-        <p class="fc-foot">A key is free to try at <a href="{{ signup_url }}" target="_blank" rel="noopener">firecrawl.dev</a>. More in the <a href="{{ readme_url }}" target="_blank" rel="noopener">README</a>.</p>
+        <p class="fc-foot">A key is free to try at <a href="{{ signup_url }}" target="_blank" rel="noopener">firecrawl.dev</a>{% if signup_is_referral %}, and new users get 10% off their first purchase with this link{% endif %}. More in the <a href="{{ readme_url }}" target="_blank" rel="noopener">README</a>.</p>
     </div>
     {% else %}
     <div class="fc-grid">

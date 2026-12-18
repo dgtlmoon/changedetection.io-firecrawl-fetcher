@@ -19,7 +19,7 @@
 
     {% if not configured %}
         <div class="fc-balance">
-            <div class="fc-big-note"><b>One environment variable to go.</b>Set <code>FIRECRAWL_API_KEY</code> and restart, the details are below.</div>
+            <div class="fc-big-note"><b>One environment variable to go.</b>Set <code>FIRECRAWL_API_KEY</code> and restart, the details are below.{% if signup_is_referral %} <span id="fc-discount">New to Firecrawl? Get 10% off your first purchase with this link.</span>{% endif %}</div>
             <a class="fc-cta" href="{{ signup_url }}" target="_blank" rel="noopener">Get a Firecrawl key</a>
         </div>
     {% elif remaining is none %}
