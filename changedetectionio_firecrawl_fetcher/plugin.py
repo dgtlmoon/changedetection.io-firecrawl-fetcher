@@ -110,8 +110,12 @@ def _page_context():
         'country': config.country(),
         'firecrawl_site': config.FIRECRAWL_SITE,
         'signup_url': config.signup_url(),
-        # Said on the page only when it shows such a link: not on a gateway that is set up, where there is none
-        'signup_is_referral': config.signup_url() != config.FIRECRAWL_SITE and (config.is_default_api() or not config.is_configured()),
+            # Said on the page only when it shows such a link
+        'signup_is_referral': config.signup_url() != config.FIRECRAWL_SITE
+                              and (config.is_default_api() or not config.is_configured() or config.is_gateway_install()),
+        # An install that was given a gateway can enter a Firecrawl key of its own, for more checks
+        'gateway_install': config.is_gateway_install(),
+        'own_key_set': bool(config.own_key()),
         'readme_url': README_URL,
         'flame_url': url_for('static_content', group='plugin', filename=FLAME_FILE),
         'number': _number,
@@ -157,6 +161,49 @@ def save_settings():
     flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
            else 'Firecrawl is only used by the watches that have it as their fetch method.')
           + (" Its price is used when a page has none." if use_product_data() else ''))
+    return redirect(url_for(f'{PLUGIN_ID}.overview'))
+
+
+def _key_changed():
+    """Another key, so another account: what was remembered about the old one is wrong now."""
+    usage.reset_remote()
+    usage.refresh()
+
+
+@blueprint.route('/own-key', methods=['POST'])
+def save_own_key():
+    """A gateway install enters a Firecrawl key of its own: its checks go to Firecrawl with that key from then on.
+    The key is asked about at Firecrawl first, one that is refused is not saved. It is never shown again."""
+    if not datastore:
+        abort(503)
+    if not config.is_gateway_install():
+        abort(404)
+    key = (request.form.get('api_key') or '').strip()
+    if not config.KEY_FORMAT.fullmatch(key):
+        flash('That does not look like a Firecrawl key, they start with "fc-". Nothing was saved.', 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
+    try:
+        client.credit_usage(key=key)
+    except client.FirecrawlError as e:
+        refused = e.status_code in (401, 403)
+        flash(('Firecrawl does not know that key. Nothing was saved.' if refused
+               else f"The key could not be checked with Firecrawl, nothing was saved. {str(e).replace(key, '[key]')}"), 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
+    settings.save(datastore.datastore_path, own_api_key=key)
+    _key_changed()
+    flash('Your Firecrawl key is saved. Checks now go to your own Firecrawl account.')
+    return redirect(url_for(f'{PLUGIN_ID}.overview'))
+
+
+@blueprint.route('/own-key/remove', methods=['POST'])
+def remove_own_key():
+    if not datastore:
+        abort(503)
+    if not config.is_gateway_install():
+        abort(404)
+    settings.save(datastore.datastore_path, own_api_key='')
+    _key_changed()
+    flash('Your Firecrawl key was removed. Checks are back on the ones that come with this install.')
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 

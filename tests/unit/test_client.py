@@ -199,3 +199,16 @@ def test_scrape_keeps_the_product_data(firecrawl_env, fake):
     assert client.price_of(page['product']) == {'price': 12.0, 'currency': 'USD', 'availability': 'instock'}
     assert client.read_scrape(client.scrape(client.build_scrape_request('https://shop.example/p')))['product'] is None
 
+
+
+def test_fallback_status_codes_are_only_ever_numbers(monkeypatch):
+    """The setting ends up on a page and in logs: nothing but HTTP status codes comes out of it."""
+    from changedetectionio_firecrawl_fetcher import config
+    for text, codes in (
+            ('403,429', {403, 429}), (' 403 ;429|503 ', {403, 429, 503}), ('', set()), ('off', set()),
+            ('403<script>alert(1)</script>', {403}), ('"><img src=x onerror=alert(1)>', set()),
+            ('4033, 40, 999, 0403', set()), ('\u00b2\u00b3\u2075', set()), ('\u0664\u0660\u0663', set()), ('403\n429', {403, 429})):
+        monkeypatch.setenv('FIRECRAWL_FALLBACK_STATUS_CODES', text)
+        got = config.fallback_status_codes()
+        assert got == codes, text
+        assert all(type(code) is int for code in got)

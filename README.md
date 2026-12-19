@@ -88,7 +88,7 @@ All of them are environment variables.
 | `FIRECRAWL_API_KEY` | Your Firecrawl API key (starts with `fc-`). The only one that is needed. |
 | `FIRECRAWL_API_URL` | Where the Firecrawl API is. Default `https://api.firecrawl.dev`. Change it for a self-hosted Firecrawl or for the gateway below. |
 | `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. |
-| `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default: Firecrawl decides. `enhanced` fetches more pages, and costs more credits. |
+| `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default is `auto`: Firecrawl tries `basic` first and `enhanced` when that fails. |
 | `FIRECRAWL_WAIT_MS` | Milliseconds to let the page settle before it is read. Default `2000`. |
 | `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: which answers the switch below acts on. Default `403`. Setting it also switches it on, until the switch on the page is saved. |
 
@@ -210,6 +210,13 @@ environment:
 
 The key is `name.HMAC-SHA256(name, GATEWAY_SIGNING_SECRET)`, so whatever starts your installs can make it without
 asking the gateway. `manage_url` is optional: it becomes the "Get more checks" button in that install.
+
+### An install that wants more checks
+
+An install that was given a `BILLING_KEY` shows a link to get a Firecrawl account and a field for its own Firecrawl key, on its
+Firecrawl page. With a key saved there, its checks go straight to Firecrawl with that key, not to the gateway, and are paid for by
+that account. The key is asked about at Firecrawl before it is saved, is kept in the install's datastore and is not shown again.
+"remove key" puts the install back on the gateway.
 
 ### How checks are counted
 

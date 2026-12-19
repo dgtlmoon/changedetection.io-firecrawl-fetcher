@@ -37,11 +37,6 @@ services:
             <div class="fc-stat">{{ number(using) }}</div>
             <div class="fc-stat-note">have it as their fetch method</div>
         </div>
-        <div class="fc-card fc-rise" style="--i: 3">
-            <h3>Takes over when blocked</h3>
-            <div class="fc-stat">{% if fallback_codes %}{{ fallback_codes|join(' ') }}{% else %}off{% endif %}</div>
-            <div class="fc-stat-note">{% if fallback_codes %}a check that gets one of these is retried with Firecrawl{% else %}switch it on below{% endif %}</div>
-        </div>
     </div>
 
     <div class="fc-card fc-wide fc-rise" style="--i: 4">
@@ -52,13 +47,38 @@ services:
         <div class="fc-axis"><span>{{ days[0].label }}</span><span>today</span></div>
     </div>
 
+    {% if gateway_install %}
+    <div class="fc-card fc-wide fc-rise fc-own" style="--i: 5" id="fc-own-key">
+        {% if own_key_set %}
+        <h3>Your own Firecrawl key</h3>
+        <div class="fc-own-row">
+            <input type="text" id="fc-own-key-set" value="" placeholder="KEY IS SET" disabled aria-label="Your Firecrawl key is set">
+            <form method="POST" action="{{ url_for(plugin_id ~ '.remove_own_key') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="fc-link-button" id="fc-own-key-remove">remove key</button>
+            </form>
+        </div>
+        <p class="fc-foot">Checks go to your own Firecrawl account. Remove the key to go back to the checks that come with this install.</p>
+        {% else %}
+        <a class="fc-more" id="fc-more-checks" href="{{ signup_url }}" target="_blank" rel="noopener">Get more <span><img src="{{ flame_url }}" alt=""> Firecrawl</span> page checks here</a>
+        <p class="fc-own-note">New to Firecrawl? This link gives 10% off your first purchase. Enter your key below and checks go to your own Firecrawl account.</p>
+        <form class="fc-own-row" method="POST" action="{{ url_for(plugin_id ~ '.save_own_key') }}" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="fc-own-key-input">Enter your Firecrawl key</label>
+            <input type="password" id="fc-own-key-input" name="api_key" placeholder="fc-…" required autocomplete="new-password" spellcheck="false">
+            <button type="submit" class="fc-cta fc-cta-small">Save</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+
     <form class="fc-card fc-wide fc-rise fc-switch" style="--i: 5" method="POST" action="{{ url_for(plugin_id ~ '.save_settings') }}" id="fc-settings">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="fc-switch-list">
         <label>
             <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
             <span>
-                <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }}</strong>
+                <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }} (Access denied)</strong>
                 <small>A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list below.</small>
             </span>
         </label>
@@ -66,7 +86,7 @@ services:
             <input type="checkbox" name="use_product_data" value="y" {{ 'checked' if use_product_data }}>
             <span>
                 <strong>Use Firecrawl's price when the page has none</strong>
-                <small>For restock and price watches on shops such as Amazon. No extra cost. It can be wrong, compare it with the page.</small>
+                <small>For restock and price watches on shops such as Amazon. No extra cost. It's not always absolutely perfect, compare it with the page.</small>
             </span>
         </label>
         </div>
