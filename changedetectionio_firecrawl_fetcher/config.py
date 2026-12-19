@@ -1,6 +1,7 @@
 """Everything the plugin can be told, all of it from environment variables. Read each time, so tests can change them."""
 import os
 import re
+import sys
 
 DEFAULT_API_URL = 'https://api.firecrawl.dev'
 FIRECRAWL_SITE = 'https://www.firecrawl.dev'
@@ -34,8 +35,10 @@ def own_key():
     """The Firecrawl key that was entered on the Firecrawl page of a gateway install, '' when there is none."""
     if not is_gateway_install():
         return ''
-    from . import plugin, settings
-    path = getattr(plugin.datastore, 'datastore_path', None)
+    from . import settings
+    # Not imported here: the plugin module needs changedetection.io, this one is also used without it
+    plugin = sys.modules.get(f'{__package__}.plugin')
+    path = getattr(getattr(plugin, 'datastore', None), 'datastore_path', None)
     return str(settings.load(path).get('own_api_key') or '').strip()
 
 
