@@ -377,3 +377,71 @@ def test_a_restock_watch_gets_firecrawls_price_when_the_page_has_none(client, fi
     # Another fetch method never gets it
     assert plugin.get_itemprop_availability_override(fetcher_name='html_requests', fetcher_instance=type('F', (), {'product': firecrawl.product})()) is None
 
+
+
+def test_a_gateway_install_can_enter_its_own_firecrawl_key(client, firecrawl, firecrawl_env):
+    """The install was given a gateway's billing key. For more checks it enters a Firecrawl key of its own, which is
+    asked about at Firecrawl before it is saved, never shown again and can be removed."""
+    from changedetectionio_firecrawl_fetcher import config
+    from fake_firecrawl import FakeFirecrawl
+    page_url, save_url, remove_url = (url_for(f'firecrawl_fetcher.{name}') for name in ('overview', 'save_own_key', 'remove_own_key'))
+    own_key = 'fc-0123456789abcdef0123456789abcdef'
+
+    # With a Firecrawl key of its own in the environment there is nothing to enter
+    assert 'id="fc-own-key"' not in client.get(page_url).get_data(as_text=True)
+    assert client.post(save_url, data={'api_key': own_key}).status_code == 404
+
+    # A gateway install: the fake is the gateway, a second fake is Firecrawl itself
+    firecrawl_env.delenv('FIRECRAWL_API_KEY')
+    firecrawl_env.setenv('BILLING_KEY', firecrawl.key)
+    with FakeFirecrawl(key=own_key) as real_firecrawl:
+        firecrawl_env.setattr(config, 'DEFAULT_API_URL', real_firecrawl.url)
+        usage.reset()
+        page = client.get(page_url).get_data(as_text=True)
+        assert 'id="fc-more-checks" href="https://firecrawl.link/leigh"' in page
+        assert 'page checks here</a>' in page and 'Enter your Firecrawl key' in page
+        assert 'title="Firecrawl GATEWAY connected"' in page
+        assert 'referral links' in page, 'the page says what kind of link it shows'
+
+        # Only a POST, and only with the form's token
+        assert client.get(save_url, query_string={'api_key': own_key}).status_code in (404, 405) and client.get(remove_url).status_code in (404, 405)
+        client.application.config['WTF_CSRF_ENABLED'] = True
+        try:
+            assert client.post(save_url, data={'api_key': own_key}).status_code == 400
+            assert client.post(remove_url).status_code == 400
+        finally:
+            client.application.config['WTF_CSRF_ENABLED'] = False
+        assert config.own_key() == ''
+
+        # Not a key, and a key that Firecrawl does not know: neither is saved
+        answer = client.post(save_url, data={'api_key': 'hello <b>'}, follow_redirects=True).get_data(as_text=True)
+        assert 'does not look like a Firecrawl key' in answer and config.own_key() == ''
+        answer = client.post(save_url, data={'api_key': 'fc-ffffffffffffffffffffffffffffffff'}, follow_redirects=True).get_data(as_text=True)
+        assert 'Firecrawl does not know that key' in answer and config.own_key() == ''
+        assert config.api_url() == firecrawl.url and config.api_key() == firecrawl.key
+
+        # The right one: saved, used with Firecrawl itself, and not on the page
+        answer = client.post(save_url, data={'api_key': f'  {own_key} '}, follow_redirects=True).get_data(as_text=True)
+        assert 'Your Firecrawl key is saved' in answer
+        assert 'placeholder="KEY IS SET"' in answer and 'id="fc-own-key-remove"' in answer
+        assert own_key not in answer and 'id="fc-more-checks"' not in answer
+        assert 'title="Firecrawl connected"' in answer
+        assert config.api_key() == own_key and config.api_url() == real_firecrawl.url
+
+        # A check goes to Firecrawl with that key, not to the gateway
+        watch = add_watch(client)
+        gateway_before, real_before = len(firecrawl.requests), len(real_firecrawl.requests)
+        check(client, watch)
+        assert not watch['last_error']
+        assert len(real_firecrawl.requests) == real_before + 1 and len(firecrawl.requests) == gateway_before
+
+        # Kept over a restart
+        plugin.settings.reset()
+        assert config.own_key() == own_key
+
+        # Removed: back on the gateway
+        answer = client.post(remove_url, follow_redirects=True).get_data(as_text=True)
+        assert 'Your Firecrawl key was removed' in answer and 'id="fc-more-checks"' in answer
+        assert config.own_key() == '' and config.api_url() == firecrawl.url and config.api_key() == firecrawl.key
+        plugin.settings.reset()
+        assert config.own_key() == ''

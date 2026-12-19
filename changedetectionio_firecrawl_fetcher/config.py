@@ -1,5 +1,6 @@
 """Everything the plugin can be told, all of it from environment variables. Read each time, so tests can change them."""
 import os
+import re
 
 DEFAULT_API_URL = 'https://api.firecrawl.dev'
 FIRECRAWL_SITE = 'https://www.firecrawl.dev'
@@ -19,12 +20,35 @@ ENV_VARS = (
 )
 
 
+# What a Firecrawl key looks like. Checked before a key that was typed in is sent anywhere or saved
+KEY_FORMAT = re.compile(r'fc-[A-Za-z0-9_-]{8,200}')
+
+
+def is_gateway_install():
+    """The install was given a gateway's BILLING_KEY and no Firecrawl key of its own: the only kind that can enter
+    one on the Firecrawl page."""
+    return bool((os.getenv('BILLING_KEY') or '').strip()) and not (os.getenv('FIRECRAWL_API_KEY') or '').strip()
+
+
+def own_key():
+    """The Firecrawl key that was entered on the Firecrawl page of a gateway install, '' when there is none."""
+    if not is_gateway_install():
+        return ''
+    from . import plugin, settings
+    path = getattr(plugin.datastore, 'datastore_path', None)
+    return str(settings.load(path).get('own_api_key') or '').strip()
+
+
 def api_key():
-    """BILLING_KEY is what a gateway install is given instead of a real Firecrawl key, it is sent the same way."""
-    return (os.getenv('FIRECRAWL_API_KEY') or os.getenv('BILLING_KEY') or '').strip()
+    """BILLING_KEY is what a gateway install is given instead of a real Firecrawl key, it is sent the same way.
+    A key entered on the Firecrawl page comes first."""
+    return own_key() or (os.getenv('FIRECRAWL_API_KEY') or os.getenv('BILLING_KEY') or '').strip()
 
 
 def api_url():
+    # Somebody's own key is for Firecrawl itself and is never sent to the gateway
+    if own_key():
+        return DEFAULT_API_URL
     return (os.getenv('FIRECRAWL_API_URL') or DEFAULT_API_URL).strip().rstrip('/')
 
 

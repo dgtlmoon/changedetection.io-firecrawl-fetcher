@@ -211,6 +211,13 @@ environment:
 The key is `name.HMAC-SHA256(name, GATEWAY_SIGNING_SECRET)`, so whatever starts your installs can make it without
 asking the gateway. `manage_url` is optional: it becomes the "Get more checks" button in that install.
 
+### An install that wants more checks
+
+An install that was given a `BILLING_KEY` shows a link to get a Firecrawl account and a field for its own Firecrawl key, on its
+Firecrawl page. With a key saved there, its checks go straight to Firecrawl with that key, not to the gateway, and are paid for by
+that account. The key is asked about at Firecrawl before it is saved, is kept in the install's datastore and is not shown again.
+"remove key" puts the install back on the gateway.
+
 ### How checks are counted
 
 Two tables, and neither is ever changed after a row is written:

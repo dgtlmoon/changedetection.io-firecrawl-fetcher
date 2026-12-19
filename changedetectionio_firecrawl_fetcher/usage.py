@@ -87,6 +87,12 @@ def level():
         return 'ok'
 
 
+def reset_remote():
+    """Forget what was said to be left: the key changed, it was about another account."""
+    with _lock:
+        _remote.update({'at': 0.0, 'data': None, 'error': None})
+
+
 def reset():
     """Forget everything remembered (tests)."""
     global _last_prune

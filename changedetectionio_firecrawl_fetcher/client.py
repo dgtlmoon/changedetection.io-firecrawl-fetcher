@@ -205,16 +205,21 @@ def download_screenshot(url):
         return None
 
 
-def credit_usage():
-    """What is left: {'remaining', 'plan', 'period_start', 'period_end', 'manage_url'}. Blocking."""
+def credit_usage(key=None):
+    """What is left: {'remaining', 'plan', 'period_start', 'period_end', 'manage_url'}. Blocking.
+    With a key: asked of Firecrawl itself with that key, to find out whether it is a good one before it is saved."""
     import requests
 
-    if not config.is_configured():
+    if key:
+        url, headers = config.DEFAULT_API_URL, {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'}
+    elif not config.is_configured():
         raise FirecrawlError('Firecrawl is not set up, the FIRECRAWL_API_KEY environment variable is missing')
+    else:
+        url, headers = config.api_url(), _headers()
     try:
-        response = requests.get(config.api_url() + USAGE_PATH, headers=_headers(), timeout=10)
+        response = requests.get(url + USAGE_PATH, headers=headers, timeout=10)
     except requests.RequestException as e:
-        raise FirecrawlError(f'Firecrawl could not be reached at {config.api_url()}: {scrub(type(e).__name__)}') from None
+        raise FirecrawlError(f'Firecrawl could not be reached at {url}: {scrub(type(e).__name__)}') from None
     if not response.ok:
         raise _error_from(response)
     try:
