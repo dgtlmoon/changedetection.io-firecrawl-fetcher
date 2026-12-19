@@ -37,11 +37,6 @@ services:
             <div class="fc-stat">{{ number(using) }}</div>
             <div class="fc-stat-note">have it as their fetch method</div>
         </div>
-        <div class="fc-card fc-rise" style="--i: 3">
-            <h3>Takes over when blocked</h3>
-            <div class="fc-stat">{% if fallback_codes %}{{ fallback_codes|join(' ') }}{% else %}off{% endif %}</div>
-            <div class="fc-stat-note">{% if fallback_codes %}a check that gets one of these is retried with Firecrawl{% else %}switch it on below{% endif %}</div>
-        </div>
     </div>
 
     <div class="fc-card fc-wide fc-rise" style="--i: 4">
