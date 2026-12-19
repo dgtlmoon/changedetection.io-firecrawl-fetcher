@@ -242,6 +242,7 @@ def test_fallback_is_off_until_asked_for(client, firecrawl, firecrawl_env):
     assert ask(None) is None, 'only after a fetch failed'
     assert ask(Non200ErrorCodeReceived(status_code=500, url=watch['url'])) is None
     assert ask(blocked, tried=('html_requests', FETCHER)) is None
+    assert 'Automatically switch to Firecrawl on 403, 429 (Access denied)</strong>' in client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
     firecrawl_env.delenv('FIRECRAWL_FALLBACK_STATUS_CODES')
 
     # The switch on the Firecrawl page

@@ -96,5 +96,7 @@ def wait_ms():
 
 
 def fallback_status_codes():
-    """'403, 429' -> {403, 429}. Empty: Firecrawl is only used by watches that have it as their fetch method."""
-    return {int(c) for c in (os.getenv('FIRECRAWL_FALLBACK_STATUS_CODES') or '').replace(',', ' ').split() if c.isdigit()}
+    """'403, 429' -> {403, 429}. Empty: Firecrawl is only used by watches that have it as their fetch method.
+    Only whole HTTP status codes (100 to 599) are taken from the text, whatever else is in it is left out: they are
+    numbers when they reach a page or a log."""
+    return {int(code) for code in re.findall(r'(?<![0-9])[1-5][0-9]{2}(?![0-9])', os.getenv('FIRECRAWL_FALLBACK_STATUS_CODES') or '')}
