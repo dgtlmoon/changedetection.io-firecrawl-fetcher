@@ -246,7 +246,7 @@ def test_fallback_is_off_until_asked_for(client, firecrawl, firecrawl_env):
 
     # The switch on the Firecrawl page
     page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
-    assert 'Automatically switch to Firecrawl on 403' in page and 'name="auto_when_blocked" value="y" >' in page
+    assert 'Automatically switch to Firecrawl on 403 (Access denied)</strong>' in page and 'name="auto_when_blocked" value="y" >' in page
     answer = client.post(url_for('firecrawl_fetcher.save_settings'), data={'auto_when_blocked': 'y'}, follow_redirects=True).get_data(as_text=True)
     assert 'Firecrawl now takes over when a site answers 403' in answer and 'name="auto_when_blocked" value="y" checked>' in answer
     assert ask(blocked) == {'backend': FETCHER, 'priority': 10}

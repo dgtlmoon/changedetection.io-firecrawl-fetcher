@@ -83,7 +83,7 @@ services:
         <label>
             <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
             <span>
-                <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }}</strong>
+                <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }}{{ ' (Access denied)' if not fallback_codes or fallback_codes == [403] }}</strong>
                 <small>A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list below.</small>
             </span>
         </label>
