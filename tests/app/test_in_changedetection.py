@@ -460,3 +460,74 @@ def test_a_gateway_install_can_enter_its_own_firecrawl_key(client, firecrawl, fi
         assert config.own_key() == '' and config.api_url() == firecrawl.url and config.api_key() == firecrawl.key
         plugin.settings.reset()
         assert config.own_key() == ''
+
+
+def test_country_is_chosen_on_the_firecrawl_page(client, firecrawl, firecrawl_env):
+    from changedetectionio_firecrawl_fetcher import config
+    watch = add_watch(client)
+    save = lambda **data: client.post(url_for('firecrawl_fetcher.save_settings'), data=data, follow_redirects=True).get_data(as_text=True)  # noqa: E731
+    field = lambda page: re.search(r'<input type="text" name="country" [^>]*>', page).group(0)  # noqa: E731
+
+    # A field that offers every country by name as it is typed, nothing chosen: Firecrawl decides
+    assert len(plugin.countries()) == 249 and list(plugin.countries())[:2] == ['AF', 'AX']
+    assert not {'EU', 'UN', 'ZZ'} & set(plugin.countries())
+    page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+    assert '<strong>Firecrawl country</strong>' in page and 'list="fc-countries" value="" placeholder="Firecrawl decides"' in field(page)
+    assert '<datalist id="fc-countries">' in page and page.count('<option value="') == 249 and '<option value="Italy (IT)"></option>' in page
+    check(client, watch)
+    assert 'location' not in firecrawl.requests[-1]['json']
+
+    # As the list gives it
+    answer = save(country='Italy (IT)')
+    assert 'Pages are fetched from Italy.' in answer and 'value="Italy (IT)"' in field(answer)
+    check(client, watch)
+    assert firecrawl.requests[-1]['json']['location'] == {'country': 'IT'}
+    plugin.settings.reset()
+    assert config.country() == 'IT', 'it was saved: still set after a restart'
+    # Or only the name or the code, in any case
+    for typed, code in (('france', 'FR'), (' jp ', 'JP'), ('Åland Islands', 'AX'), ('italy (it)', 'IT')):
+        save(country=typed)
+        assert config.country() == code, typed
+
+    # Not in the list: nothing is saved, the other settings stay too
+    for wrong in ('Ital', 'EU', 'ZZ', 'I<', 'Italy (ZZ)'):
+        assert 'That country is not in the list' in save(country=wrong, auto_when_blocked='y'), wrong
+        assert config.country() == 'IT' and not plugin.fallback_codes()
+
+    # The page comes before the environment variable, which is used when nothing is chosen
+    firecrawl_env.setenv('FIRECRAWL_COUNTRY', 'de')
+    assert config.country() == 'IT'
+    answer = save(country='')
+    assert config.country() == 'DE' and 'Pages are fetched from Germany.' in answer
+    assert 'value="" placeholder="Germany (FIRECRAWL_COUNTRY)"' in field(answer)
+    firecrawl_env.delenv('FIRECRAWL_COUNTRY')
+    assert config.country() is None
+
+
+def test_nothing_is_changed_without_the_csrf_token(client, firecrawl, firecrawl_env):
+    """changedetection.io refuses every form that comes without the token of the session, the plugin's pages are not
+    left out of that. Its tests run with the check switched off, here it is on."""
+    from changedetectionio_firecrawl_fetcher import config
+    app = client.application
+    forms = [rule for rule in app.url_map.iter_rules() if rule.endpoint.startswith('firecrawl_fetcher.') and 'POST' in rule.methods]
+    assert {rule.endpoint.split('.')[1] for rule in forms} == {'save_settings', 'save_own_key', 'remove_own_key', 'switch_back'}
+    watch = add_watch(client)
+    plugin.settings.save(plugin.datastore.datastore_path, auto_when_blocked=False, country='', switched=[{'uuid': watch['uuid'], 'was': 'html_requests'}])
+    everything = {'auto_when_blocked': 'y', 'use_product_data': 'y', 'country': 'Italy (IT)', 'api_key': 'fc-0123456789abcdef'}
+
+    app.config['WTF_CSRF_ENABLED'] = True
+    try:
+        for rule in forms:
+            answer = client.post(url_for(rule.endpoint, **{name: watch['uuid'] for name in rule.arguments}), data=everything)
+            assert answer.status_code == 400 and 'CSRF' in answer.get_data(as_text=True), rule.endpoint
+        assert not plugin.fallback_codes() and config.country() is None and watch['fetch_backend'] == FETCHER
+
+        # With the token that the page gives
+        page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+        own_forms = re.findall(r'<form[^>]*action="[^"]*/firecrawl/[^"]*"[^>]*>\s*(<input type="hidden" name="csrf_token")?', page)
+        assert len(own_forms) >= 2 and all(own_forms), 'every form of the plugin sends the token'
+        assert client.post(url_for('firecrawl_fetcher.save_settings'), data={**everything, 'csrf_token': token}).status_code == 302
+        assert plugin.fallback_codes() == {403} and config.country() == 'IT'
+    finally:
+        app.config['WTF_CSRF_ENABLED'] = False

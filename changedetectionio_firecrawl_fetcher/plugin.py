@@ -108,6 +108,9 @@ def _page_context():
         'fallback_codes': sorted(fallback_codes()),
         'fallback_from_env': bool(config.fallback_status_codes()),
         'country': config.country(),
+        'page_country': config.page_country(),
+        'env_country': config.env_country(),
+        'countries': countries(),
         'firecrawl_site': config.FIRECRAWL_SITE,
         'signup_url': config.signup_url(),
             # Said on the page only when it shows such a link
@@ -152,15 +155,54 @@ def get_itemprop_availability_override(fetcher_name, fetcher_instance):
     return found
 
 
+# In Babel's list of territories and not a country that Firecrawl can be asked for: groups of countries, parts of one,
+# and codes that are not in ISO 3166-1
+_NOT_COUNTRIES = frozenset(('AC', 'CP', 'CQ', 'DG', 'EA', 'EU', 'EZ', 'IC', 'QO', 'TA', 'UN', 'XA', 'XB', 'XK', 'ZZ'))
+_countries = {}
+
+
+def countries():
+    """'IT' -> 'Italy' for every ISO 3166-1 country, by name: what "Firecrawl country" offers. The names are Babel's,
+    which changedetection.io comes with."""
+    if not _countries:
+        from babel import Locale
+        names = {code: name for code, name in Locale('en').territories.items()
+                 if len(code) == 2 and code.isalpha() and code not in _NOT_COUNTRIES}
+        # "Åland Islands" is with the A's and not after Zimbabwe
+        import unicodedata
+
+        def without_accents(item):
+            return ''.join(c for c in unicodedata.normalize('NFKD', item[1]) if not unicodedata.combining(c)).casefold()
+        _countries.update(sorted(names.items(), key=without_accents))
+    return _countries
+
+
+def country_of(typed):
+    """What was typed or picked in "Firecrawl country" -> 'IT'. As the list has it, "Italy (IT)", or only the name or
+    the code, in any case. None when it is not a country of the list."""
+    typed = (typed or '').strip()
+    picked = re.search(r'\(([A-Za-z]{2})\)$', typed)
+    code = (picked.group(1) if picked else typed).upper()
+    if code in countries():
+        return code
+    return next((code for code, name in countries().items() if name.casefold() == typed.casefold()), None)
+
+
 @blueprint.route('/settings', methods=['POST'])
 def save_settings():
     if not datastore:
         abort(503)
+    typed = (request.form.get('country') or '').strip()
+    country = country_of(typed)
+    if typed and not country:
+        flash('That country is not in the list. Nothing was saved.', 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
-                  use_product_data=bool(request.form.get('use_product_data')))
+                  use_product_data=bool(request.form.get('use_product_data')), country=country or '')
     flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
            else 'Firecrawl is only used by the watches that have it as their fetch method.')
-          + (" Its price is used when a page has none." if use_product_data() else ''))
+          + (" Its price is used when a page has none." if use_product_data() else '')
+          + (f' Pages are fetched from {countries().get(config.country(), config.country())}.' if config.country() else ''))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
