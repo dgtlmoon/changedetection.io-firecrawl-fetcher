@@ -122,6 +122,9 @@ def _page_context():
         'fallback_codes': sorted(fallback_codes()),
         'fallback_from_env': bool(config.fallback_status_codes()),
         'country': config.country(),
+        'page_country': config.page_country(),
+        'env_country': config.env_country(),
+        'countries': countries(),
         'firecrawl_site': config.FIRECRAWL_SITE,
         'signup_url': config.signup_url(),
             # Said on the page only when it shows such a link
@@ -166,15 +169,54 @@ def get_itemprop_availability_override(fetcher_name, fetcher_instance):
     return found
 
 
+# In Babel's list of territories and not a country that Firecrawl can be asked for: groups of countries, parts of one,
+# and codes that are not in ISO 3166-1
+_NOT_COUNTRIES = frozenset(('AC', 'CP', 'CQ', 'DG', 'EA', 'EU', 'EZ', 'IC', 'QO', 'TA', 'UN', 'XA', 'XB', 'XK', 'ZZ'))
+_countries = {}
+
+
+def countries():
+    """'IT' -> 'Italy' for every ISO 3166-1 country, by name: what "Firecrawl country" offers. The names are Babel's,
+    which changedetection.io comes with."""
+    if not _countries:
+        from babel import Locale
+        names = {code: name for code, name in Locale('en').territories.items()
+                 if len(code) == 2 and code.isalpha() and code not in _NOT_COUNTRIES}
+        # "Åland Islands" is with the A's and not after Zimbabwe
+        import unicodedata
+
+        def without_accents(item):
+            return ''.join(c for c in unicodedata.normalize('NFKD', item[1]) if not unicodedata.combining(c)).casefold()
+        _countries.update(sorted(names.items(), key=without_accents))
+    return _countries
+
+
+def country_of(typed):
+    """What was typed or picked in "Firecrawl country" -> 'IT'. As the list has it, "Italy (IT)", or only the name or
+    the code, in any case. None when it is not a country of the list."""
+    typed = (typed or '').strip()
+    picked = re.search(r'\(([A-Za-z]{2})\)$', typed)
+    code = (picked.group(1) if picked else typed).upper()
+    if code in countries():
+        return code
+    return next((code for code, name in countries().items() if name.casefold() == typed.casefold()), None)
+
+
 @blueprint.route('/settings', methods=['POST'])
 def save_settings():
     if not datastore:
         abort(503)
+    typed = (request.form.get('country') or '').strip()
+    country = country_of(typed)
+    if typed and not country:
+        flash('That country is not in the list. Nothing was saved.', 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
-                  use_product_data=bool(request.form.get('use_product_data')))
+                  use_product_data=bool(request.form.get('use_product_data')), country=country or '')
     flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
            else 'Firecrawl is only used by the watches that have it as their fetch method.')
-          + (" Its price is used when a page has none." if use_product_data() else ''))
+          + (" Its price is used when a page has none." if use_product_data() else '')
+          + (f' Pages are fetched from {countries().get(config.country(), config.country())}.' if config.country() else ''))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -388,23 +430,65 @@ def switch_back(uuid):
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
+@blueprint.route('/enable/<string:uuid>')
+def enable(uuid):
+    """Where "Enable Firecrawl" in the watch list goes: Firecrawl becomes the fetch method of that watch, it is
+    checked again right away, and a message says how many credits are left to fetch with."""
+    watch = datastore.data['watching'].get(uuid) if datastore else None
+    if not watch:
+        abort(404)
+    # A link changes a watch here, so it carries the CSRF token of the session that the watch list was drawn for:
+    # a link on another site can not switch a watch (and spend credits) for somebody who is logged in
+    from flask_wtf.csrf import validate_csrf
+    from wtforms.validators import ValidationError
+    try:
+        validate_csrf(request.args.get('csrf_token'))
+    except ValidationError:
+        flash('That "Enable Firecrawl" link was too old or not from this page, the watch was not changed. Please try it again.', 'error')
+        return redirect(url_for('watchlist.index'))
+    if not config.is_configured() or usage.level() == 'out':
+        # The link is not offered then, this is an old page or a typed address
+        flash('Firecrawl has no key or no credits left, the watch was not changed.', 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
+    if watch.get('fetch_backend') != FETCHER_NAME:
+        watch['fetch_backend'] = FETCHER_NAME
+        watch.commit()
+    _queue(uuid)
+    left = (usage.refresh(max_age=usage.REFRESH_AFTER_CHECK_SECONDS)['data'] or {}).get('remaining')
+    flash('Firecrawl is now the fetch method of this watch, it is being checked again.'
+          + (f' {_number(left)} Firecrawl fetch credits remaining.' if left is not None else ''))
+    return redirect(url_for('watchlist.index'))
+
+
+def _queue(uuid):
+    """Check the watch now. The queue is not part of the plugin API, so a change there only costs the immediate recheck."""
+    from loguru import logger
+    try:
+        from changedetectionio import queuedWatchMetaData, worker_pool
+        from changedetectionio.flask_app import update_q
+        worker_pool.queue_item_async_safe(update_q, queuedWatchMetaData.PrioritizedItem(priority=1, item={'uuid': uuid}))
+    except Exception as e:
+        logger.warning(f'Firecrawl: watch {uuid} not queued for a recheck: {e}')
+
+
 _BLOCKED = re.compile(r'\b(403|429)\b')
 
 
 @hookimpl
 def watch_list_error_actions(watch, datastore, last_error):
-    """Next to the error of a watch that a site blocked: a link to that watch's fetch method, with Firecrawl
-    pointed out. The choice is made there, where every other fetch method is chosen, nothing is switched by the link.
+    """Next to the error of a watch that a site blocked: a link to enable(), which switches that watch to Firecrawl
+    and checks it again. The link has the CSRF token of this session, the hook only takes links and not forms.
     Needs a changedetection.io that has this hook, older ones never call it."""
     if not _BLOCKED.search(str(last_error or '')) or _watch_uses_firecrawl(watch):
         return None
     if not config.is_configured() or usage.level() == 'out':
         # Nothing to fetch with: the sidebar says why
         return None
+    from flask_wtf.csrf import generate_csrf
     return {
         'label': 'Enable Firecrawl',
-        'title': 'Fetch this page through Firecrawl, for tough to fetch web-pages',
-        'endpoint': 'ui.ui_edit.edit_page',
-        'endpoint_args': {'uuid': watch.get('uuid'), '_anchor': 'request', 'attention': 'fetch_backend', 'attention_value': FETCHER_NAME},
+        'title': 'Switch this watch to Firecrawl, for tough to fetch web-pages, and check it again',
+        'endpoint': f'{PLUGIN_ID}.enable',
+        'endpoint_args': {'uuid': watch.get('uuid'), 'csrf_token': generate_csrf()},
         'icon': {'filename': FLAME_FILE, 'group': 'plugin', 'alt': 'Firecrawl'},
     }
