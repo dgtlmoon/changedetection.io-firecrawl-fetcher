@@ -50,4 +50,8 @@
             <div class="fc-alert">The last try to ask what is left failed: {{ remote_error }} The number is from {{ asked_at }}.</div>
         {% endif %}
     {% endif %}
+    {% if configured %}
+        {# One sentence for a translator, the flame stays inside it #}
+        <a class="fc-watches" id="fc-watches" href="{{ watches_url }}">{{ _('View all Firecrawl %(flame)s page watches.', flame='<img src="' ~ flame_url ~ '" alt="">')|safe }}</a>
+    {% endif %}
 </div>

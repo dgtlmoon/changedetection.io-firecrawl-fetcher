@@ -134,6 +134,8 @@ def _page_context():
         'gateway_install': config.is_gateway_install(),
         'own_key_set': bool(config.own_key()),
         'readme_url': README_URL,
+        # The watch list, only the watches that are fetched with Firecrawl
+        'watches_url': url_for('watchlist.index', browser=FETCHER_NAME),
         'flame_url': url_for('static_content', group='plugin', filename=FLAME_FILE),
         'number': _number,
     }
