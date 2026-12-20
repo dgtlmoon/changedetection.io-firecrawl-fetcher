@@ -87,7 +87,7 @@ All of them are environment variables.
 |---|---|
 | `FIRECRAWL_API_KEY` | Your Firecrawl API key (starts with `fc-`). The only one that is needed. |
 | `FIRECRAWL_API_URL` | Where the Firecrawl API is. Default `https://api.firecrawl.dev`. Change it for a self-hosted Firecrawl or for the gateway below. |
-| `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. |
+| `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. Also on the Firecrawl page as "Firecrawl country", what is set there comes first. |
 | `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default is `auto`: Firecrawl tries `basic` first and `enhanced` when that fails. |
 | `FIRECRAWL_WAIT_MS` | Milliseconds to let the page settle before it is read. Default `2000`. |
 | `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: which answers the switch below acts on. Default `403`. Setting it also switches it on, until the switch on the page is saved. |

@@ -108,6 +108,8 @@ def _page_context():
         'fallback_codes': sorted(fallback_codes()),
         'fallback_from_env': bool(config.fallback_status_codes()),
         'country': config.country(),
+        'page_country': config.page_country(),
+        'env_country': config.env_country(),
         'firecrawl_site': config.FIRECRAWL_SITE,
         'signup_url': config.signup_url(),
             # Said on the page only when it shows such a link
@@ -156,11 +158,16 @@ def get_itemprop_availability_override(fetcher_name, fetcher_instance):
 def save_settings():
     if not datastore:
         abort(503)
+    country = (request.form.get('country') or '').strip()
+    if country and not config.country_code(country):
+        flash('The country must be two letters, for example IT or US. Nothing was saved.', 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
-                  use_product_data=bool(request.form.get('use_product_data')))
+                  use_product_data=bool(request.form.get('use_product_data')), country=config.country_code(country) or '')
     flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
            else 'Firecrawl is only used by the watches that have it as their fetch method.')
-          + (" Its price is used when a page has none." if use_product_data() else ''))
+          + (" Its price is used when a page has none." if use_product_data() else '')
+          + (f' Pages are fetched from {config.country()}.' if config.country() else ''))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 

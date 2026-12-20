@@ -169,6 +169,15 @@
     #firecrawl-fetcher .fc-switch input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: #FA5D19; flex: none; }
     #firecrawl-fetcher .fc-switch strong { display: block; font-size: 1rem; }
     #firecrawl-fetcher .fc-switch small { display: block; margin-top: 4px; opacity: 0.7; line-height: 1.45; font-size: 0.82rem; }
+    /* A setting that is typed: its text lines up with the text of the switches above, the field is at the end */
+    #firecrawl-fetcher .fc-switch label.fc-field { align-items: center; cursor: default; padding-inline-start: 32px; }
+    #firecrawl-fetcher .fc-switch label.fc-field span { flex: 1; }
+    #firecrawl-fetcher .fc-switch input[type=text] {
+        flex: none; width: 4.2em; margin: 0; padding: 8px 6px; border-radius: 10px; font: 0.95rem var(--fc-mono); text-align: center;
+        text-transform: uppercase; border: 2px solid var(--fc-heat); background: var(--color-background); color: inherit;
+    }
+    #firecrawl-fetcher .fc-switch input[type=text]::placeholder { text-transform: none; opacity: 0.55; }
+    #firecrawl-fetcher .fc-switch input[type=text]:focus { outline: 2px solid var(--fc-heat); outline-offset: 1px; }
     #firecrawl-fetcher .fc-cta-small { padding: 8px 18px; font-size: 0.9rem; box-shadow: none; flex: none; }
     #firecrawl-fetcher .fc-link-button { background: none; border: 0; padding: 0; font: inherit; color: #FA5D19; cursor: pointer; text-decoration: underline; }
     #firecrawl-fetcher .fc-table form { margin: 0; }

@@ -89,6 +89,13 @@ services:
                 <small>For restock and price watches on shops such as Amazon. No extra cost. It's not always absolutely perfect, compare it with the page.</small>
             </span>
         </label>
+        <label class="fc-field" for="fc-country">
+            <span>
+                <strong>Firecrawl country</strong>
+                <small>Two letters, for example IT or US: for sites that only answer visitors from their own country. For every watch that uses Firecrawl. Empty: {{ 'FIRECRAWL_COUNTRY is used (' ~ env_country ~ ')' if env_country else 'Firecrawl decides' }}.</small>
+            </span>
+            <input type="text" name="country" id="fc-country" value="{{ page_country or '' }}" placeholder="{{ env_country or 'Any' }}" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="off" spellcheck="false">
+        </label>
         </div>
         <button type="submit" class="fc-cta fc-cta-small">Save</button>
     </form>
