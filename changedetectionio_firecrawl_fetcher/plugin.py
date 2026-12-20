@@ -37,8 +37,18 @@ _FLAME_PATH = ('M166.862 90.7716C155.812 94.0514 147.483 101.471 141.383 109.53C
 _DOT = {'low': '#f5a524', 'out': '#e5484d', 'setup': '#8b8d98'}
 
 
-def sidebar_svg(level):
-    dot = f'<circle cx="19.5" cy="4.5" r="4" fill="{_DOT[level]}" stroke="none"/>' if level in _DOT else ''
+# Checks are running out: a red bubble with "!" that blinks, in the place of the dot. Its style comes with it, the
+# sidebar is drawn by changedetection.io
+_WARN = ('<g class="firecrawl-fetcher-warn"><circle cx="18.5" cy="5.5" r="5.5" fill="#e5484d" stroke="none"/>'
+         '<rect x="17.7" y="2.3" width="1.6" height="4.3" rx="0.8" fill="#fff" stroke="none"/>'
+         '<rect x="17.7" y="7.4" width="1.6" height="1.6" rx="0.8" fill="#fff" stroke="none"/></g>'
+         '<style>@keyframes firecrawl-fetcher-blink{0%,50%{opacity:1}75%{opacity:.12}100%{opacity:1}}'
+         '.firecrawl-fetcher-warn{animation:firecrawl-fetcher-blink 1.2s ease-in-out infinite}'
+         '@media (prefers-reduced-motion:reduce){.firecrawl-fetcher-warn{animation:none}}</style>')
+
+
+def sidebar_svg(level, warn=False):
+    dot = _WARN if warn else f'<circle cx="19.5" cy="4.5" r="4" fill="{_DOT[level]}" stroke="none"/>' if level in _DOT else ''
     # The sidebar gives its outline icons a white stroke and a glow when their page is open. This one is a filled
     # brand mark in its own colour, both would show as white specks around the flame
     return ('<svg class="action-icon action-icon--filled firecrawl-fetcher-icon" viewBox="0 0 24 24" aria-hidden="true" '
@@ -262,11 +272,17 @@ def register_sidebar_items(datastore):
         badge, title = '0 left', 'Firecrawl - no checks left'
     elif level == 'low':
         badge, title = f"{_number(data['remaining'])} left", f"Firecrawl - only {_number(data['remaining'])} checks left"
+    # From the flag in the settings file: known without asking, also when nothing was asked since the start
+    warn = level != 'setup' and usage.running_out()
+    if warn and not badge:
+        left = data.get('remaining')
+        badge = f'{_number(left)} left' if left is not None else 'low'
+        title = f'Firecrawl - only {_number(left)} checks left' if left is not None else f'Firecrawl - fewer than {usage.WARN_BELOW} checks left'
     return {
         'label': 'Firecrawl',
         'title': title,
         'endpoint': f'{PLUGIN_ID}.overview',
-        'svg': sidebar_svg(level),
+        'svg': sidebar_svg(level, warn=warn),
         'active_prefix': f'{PLUGIN_ID}.',
         'badge': badge,
     }

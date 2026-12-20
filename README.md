@@ -39,8 +39,8 @@ Some sites answer a monitor with "403 Access denied", a captcha or an empty page
   does not click through a site.
 - **One check is one Firecrawl credit**, also with the screenshot. The page is always fetched fresh, never from
   Firecrawl's cache.
-- **A page in the sidebar** shows how many checks are left, how many each watch used, and warns on the icon when they
-  are running out.
+- **A page in the sidebar** shows how many checks are left and how many each watch used. With fewer than 300 left a
+  red "!" blinks on its icon. That is learned when a check goes through Firecrawl, opening a page asks Firecrawl nothing.
 
 ### A blocked watch offers the switch
 
