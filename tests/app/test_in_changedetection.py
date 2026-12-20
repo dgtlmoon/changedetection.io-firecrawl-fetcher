@@ -9,7 +9,7 @@ import zlib
 
 import pytest
 from changedetectionio.tests.util import delete_all_watches, wait_for_all_checks
-from flask import url_for
+from flask import request, url_for
 
 from changedetectionio_firecrawl_fetcher import plugin, usage
 
@@ -193,6 +193,54 @@ def test_running_low_warns_in_the_sidebar(client, firecrawl):
     usage.refresh()
     sidebar = client.get(url_for('watchlist.index')).get_data(as_text=True)
     assert 'title="Firecrawl - only 42 checks left"' in sidebar and '<span class="action-badge">42 left</span>' in sidebar
+
+
+def test_under_300_checks_the_sidebar_icon_blinks_and_no_page_asks_firecrawl(client, firecrawl, datastore_path):
+    watch = add_watch(client)
+    sidebar = lambda: client.get(url_for('watchlist.index')).get_data(as_text=True)  # noqa: E731
+    saved = lambda: json.load(open(os.path.join(datastore_path, 'firecrawl_fetcher-settings.json'))).get('running_out')  # noqa: E731
+    asked = []
+    firecrawl.app.before_request(lambda: asked.append(request.path))
+
+    # Plenty: nothing on the icon
+    firecrawl.remaining = 640
+    check(client, watch)
+    assert 'firecrawl-fetcher-warn' not in sidebar() and not usage.running_out()
+
+    # A fetch through Firecrawl learns that 299 are left: the flag goes into the settings file and the icon blinks
+    firecrawl.remaining = 299
+    usage.reset_remote()
+    check(client, watch)
+    assert usage.remote()['data']['remaining'] == 299 and saved() is True
+    page = sidebar()
+    assert '<g class="firecrawl-fetcher-warn">' in page and 'firecrawl-fetcher-blink' in page
+    # The flame is grey under the red "!", its own orange again without it
+    assert 'fill="#999"' in plugin.sidebar_svg('ok', warn=True) and '#FA5D19' not in plugin.sidebar_svg('ok', warn=True)
+    assert 'fill="#FA5D19"' in plugin.sidebar_svg('ok') and '#999' not in plugin.sidebar_svg('ok')
+    assert 'title="Firecrawl - only 299 checks left"' in page and '<span class="action-badge">299 left</span>' in page
+
+    # Drawing the sidebar asks Firecrawl nothing, however often
+    del asked[:]
+    for _ in range(3):
+        sidebar()
+    assert asked == []
+
+    # After a restart nothing was asked yet: the flag in the file still says so
+    usage.reset_remote()
+    plugin.settings.reset()
+    page = sidebar()
+    assert '<g class="firecrawl-fetcher-warn">' in page and 'title="Firecrawl - fewer than 300 checks left"' in page and asked == []
+
+    # More checks were bought: the next fetch through Firecrawl takes the flag away again
+    firecrawl.remaining = 5000
+    check(client, watch)
+    assert saved() is False and 'firecrawl-fetcher-warn' not in sidebar()
+
+    # None left at all blinks too
+    firecrawl.out_of_credits = True
+    check(client, watch)
+    page = sidebar()
+    assert saved() is True and '<g class="firecrawl-fetcher-warn">' in page and 'title="Firecrawl - no checks left"' in page
 
 
 def test_a_blocked_watch_offers_firecrawl_as_its_fetch_method(client, firecrawl):
