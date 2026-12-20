@@ -51,6 +51,7 @@
         {% endif %}
     {% endif %}
     {% if configured %}
-        <a class="fc-watches" id="fc-watches" href="{{ watches_url }}">View all Firecrawl <img src="{{ flame_url }}" alt=""> page watches.</a>
+        {# One sentence for a translator, the flame stays inside it #}
+        <a class="fc-watches" id="fc-watches" href="{{ watches_url }}">{{ _('View all Firecrawl %(flame)s page watches.', flame='<img src="' ~ flame_url ~ '" alt="">')|safe }}</a>
     {% endif %}
 </div>
