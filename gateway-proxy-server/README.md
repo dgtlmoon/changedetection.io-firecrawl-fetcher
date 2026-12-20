@@ -50,6 +50,21 @@ At the gateway's own address in a browser (`http://localhost:8080/` with the com
   decide whether a cache would be worth it. Only the repeats are written down (`firecrawl_gateway_repeat_fetch_log`,
   kept 90 days); the last 5 minutes of addresses are held in memory, so a restart forgets them.
 
+## The log
+
+`docker logs` of the gateway has two lines for each scrape: who asked, from which address and for which page, then
+what was answered, how long it took and what it cost.
+
+```
+[2026-12-20 17:41:02 +0000] [INFO] scrape asked by blue-otter from 203.0.113.7: https://example.com/prices
+[2026-12-20 17:41:09 +0000] [INFO] POST /v2/scrape -> HTTP 200 for blue-otter from 203.0.113.7, site answered 200, 1 credits, 6841 ms
+[2026-12-20 17:41:30 +0000] [INFO] POST /v2/scrape -> HTTP 400 for blue-otter from 203.0.113.7, 2 ms: The request waits 32000 ms in total, the most here is 15000 ms
+```
+
+Every other request is one line, the health check is left out. A key is never written, and a user and password in a
+page's address are taken out. The address is the first of `X-Forwarded-For` when a proxy is in front. With
+`GATEWAY_LOG_LEVEL=WARNING` only what went wrong is written.
+
 ## Fetching APIs
 
 Towards the installs the gateway always speaks Firecrawl's API (`POST /v2/scrape`, `GET /v2/team/credit-usage`), and
