@@ -39,21 +39,25 @@ _DOT = {'low': '#f5a524', 'out': '#e5484d', 'setup': '#8b8d98'}
 
 # Checks are running out: a red bubble with "!" that blinks, in the place of the dot. Its style comes with it, the
 # sidebar is drawn by changedetection.io
-_WARN = ('<g class="firecrawl-fetcher-warn"><circle cx="18.5" cy="5.5" r="5.5" fill="#e5484d" stroke="none"/>'
-         '<rect x="17.7" y="2.3" width="1.6" height="4.3" rx="0.8" fill="#fff" stroke="none"/>'
-         '<rect x="17.7" y="7.4" width="1.6" height="1.6" rx="0.8" fill="#fff" stroke="none"/></g>'
+_WARN = ('<g class="firecrawl-fetcher-warn"><circle cx="20" cy="4" r="5.5" fill="#e5484d" stroke="none"/>'
+         '<rect x="19.2" y="0.8" width="1.6" height="4.3" rx="0.8" fill="#fff" stroke="none"/>'
+         '<rect x="19.2" y="5.9" width="1.6" height="1.6" rx="0.8" fill="#fff" stroke="none"/></g>'
          '<style>@keyframes firecrawl-fetcher-blink{0%,50%{opacity:1}75%{opacity:.12}100%{opacity:1}}'
          '.firecrawl-fetcher-warn{animation:firecrawl-fetcher-blink 1.2s ease-in-out infinite}'
          '@media (prefers-reduced-motion:reduce){.firecrawl-fetcher-warn{animation:none}}</style>')
 
 
 def sidebar_svg(level, warn=False):
-    dot = _WARN if warn else f'<circle cx="19.5" cy="4.5" r="4" fill="{_DOT[level]}" stroke="none"/>' if level in _DOT else ''
+    dot = _WARN if warn else f'<circle cx="20" cy="3.5" r="4" fill="{_DOT[level]}" stroke="none"/>' if level in _DOT else ''
+    # A red "!" on an orange flame is hard to make out: the flame goes grey under it
+    flame = '#999' if warn else '#FA5D19'
     # The sidebar gives its outline icons a white stroke and a glow when their page is open. This one is a filled
     # brand mark in its own colour, both would show as white specks around the flame
     return ('<svg class="action-icon action-icon--filled firecrawl-fetcher-icon" viewBox="0 0 24 24" aria-hidden="true" '
-            'style="stroke: none; filter: none;">'
-            f'<path transform="translate(4.25 1) scale(0.0775)" d="{_FLAME_PATH}" fill="#FA5D19" stroke="none"/>{dot}</svg>')
+            'style="stroke: none; filter: none; overflow: visible;">'
+            # The flame is narrow: as tall as the box it was 4px smaller than the icons around it. It is drawn a little
+            # over the top and bottom of the box, which is as wide as theirs then
+            f'<path transform="translate(2.55 -1.4) scale(0.0945)" d="{_FLAME_PATH}" fill="{flame}" stroke="none"/>{dot}</svg>')
 
 
 def _number(n):

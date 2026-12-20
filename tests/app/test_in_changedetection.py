@@ -207,6 +207,9 @@ def test_under_300_checks_the_sidebar_icon_blinks_and_no_page_asks_firecrawl(cli
     assert usage.remote()['data']['remaining'] == 299 and saved() is True
     page = sidebar()
     assert '<g class="firecrawl-fetcher-warn">' in page and 'firecrawl-fetcher-blink' in page
+    # The flame is grey under the red "!", its own orange again without it
+    assert 'fill="#999"' in plugin.sidebar_svg('ok', warn=True) and '#FA5D19' not in plugin.sidebar_svg('ok', warn=True)
+    assert 'fill="#FA5D19"' in plugin.sidebar_svg('ok') and '#999' not in plugin.sidebar_svg('ok')
     assert 'title="Firecrawl - only 299 checks left"' in page and '<span class="action-badge">299 left</span>' in page
 
     # Drawing the sidebar asks Firecrawl nothing, however often
