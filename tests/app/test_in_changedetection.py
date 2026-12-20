@@ -4,6 +4,7 @@
 """
 import json
 import os
+import re
 import zlib
 
 import pytest
@@ -193,26 +194,39 @@ def test_a_blocked_watch_offers_firecrawl_as_its_fetch_method(client, firecrawl)
     watch['last_error'] = '403 (Access denied) received'
     datastore = client.application.config['DATASTORE']
     offer = plugin.watch_list_error_actions(watch, datastore, watch['last_error'])
-    edit_url = url_for(offer['endpoint'], **offer['endpoint_args'])
-    assert edit_url == f"/edit/{watch['uuid']}?attention=fetch_backend&attention_value={FETCHER}#request"
+    assert offer['endpoint_args']['csrf_token']
+    without_token = f"/firecrawl/enable/{watch['uuid']}"
+    assert url_for(offer['endpoint'], **offer['endpoint_args']).startswith(without_token + '?csrf_token=')
 
+    # The token of the session that the watch list is drawn for, as on every page
+    row = client.get(url_for('watchlist.index')).get_data(as_text=True)
+    token = re.search(r'const csrftoken="([^"]+)"', row).group(1)
+    enable_url = f'{without_token}?csrf_token={token}'
     if has_hook('watch_list_error_actions'):
-        row = client.get(url_for('watchlist.index')).get_data(as_text=True)
-        assert f'<a class="watch-error-action" href="{edit_url.replace("&", "&amp;")}"' in row and '>Enable Firecrawl</a>, or <a href=' in row
+        assert f'<a class="watch-error-action" href="{enable_url}"' in row and '>Enable Firecrawl</a>, or <a href=' in row
         assert 'src="/static/plugin/firecrawl-flame.svg"' in row
 
-    # Where the link goes: Firecrawl is one of the fetch methods there, with its flame, and nothing was switched
-    page = client.get(edit_url).get_data(as_text=True)
+    # Firecrawl is one of the fetch methods in the watch's settings, with its flame
+    page = client.get(url_for('ui.ui_edit.edit_page', uuid=watch['uuid'])).get_data(as_text=True)
     choice = page[page.index(f'value="{FETCHER}"'):]
     choice = choice[:choice.index('</li>')]
     assert 'firecrawl-flame.svg' in choice and 'Firecrawl - for tough to fetch web-pages' in choice
     assert watch['fetch_backend'] == 'html_requests'
 
-    # Chosen and saved there as any other fetch method, the next check goes through Firecrawl
-    watch['fetch_backend'] = FETCHER
-    watch['last_error'] = False
-    check(client, watch)
-    assert firecrawl.requests and not watch.get('last_error')
+    # The link switches the watch, checks it again through Firecrawl, and says what is left
+    assert client.get('/firecrawl/enable/no-such-watch').status_code == 404
+    for forged in (without_token, without_token + '?csrf_token=made-up'):
+        page = client.get(forged, follow_redirects=True).get_data(as_text=True)
+        assert 'the watch was not changed' in page and watch['fetch_backend'] == 'html_requests', 'not without the token of this session'
+    firecrawl.remaining = 1640
+    usage.reset()
+    usage.refresh()
+    before = len(firecrawl.requests)
+    page = client.get(enable_url, follow_redirects=True).get_data(as_text=True)
+    assert 'Firecrawl is now the fetch method of this watch, it is being checked again. 1,640 Firecrawl fetch credits remaining.' in page
+    assert watch['fetch_backend'] == FETCHER
+    wait_for_all_checks(client)
+    assert len(firecrawl.requests) > before and not watch.get('last_error')
     assert plugin.watch_list_error_actions(watch, datastore, '403 (Access denied) received') is None, 'nothing more to offer once it is on Firecrawl'
 
 

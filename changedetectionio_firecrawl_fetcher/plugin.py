@@ -368,23 +368,65 @@ def switch_back(uuid):
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
+@blueprint.route('/enable/<string:uuid>')
+def enable(uuid):
+    """Where "Enable Firecrawl" in the watch list goes: Firecrawl becomes the fetch method of that watch, it is
+    checked again right away, and a message says how many credits are left to fetch with."""
+    watch = datastore.data['watching'].get(uuid) if datastore else None
+    if not watch:
+        abort(404)
+    # A link changes a watch here, so it carries the CSRF token of the session that the watch list was drawn for:
+    # a link on another site can not switch a watch (and spend credits) for somebody who is logged in
+    from flask_wtf.csrf import validate_csrf
+    from wtforms.validators import ValidationError
+    try:
+        validate_csrf(request.args.get('csrf_token'))
+    except ValidationError:
+        flash('That "Enable Firecrawl" link was too old or not from this page, the watch was not changed. Please try it again.', 'error')
+        return redirect(url_for('watchlist.index'))
+    if not config.is_configured() or usage.level() == 'out':
+        # The link is not offered then, this is an old page or a typed address
+        flash('Firecrawl has no key or no credits left, the watch was not changed.', 'error')
+        return redirect(url_for(f'{PLUGIN_ID}.overview'))
+    if watch.get('fetch_backend') != FETCHER_NAME:
+        watch['fetch_backend'] = FETCHER_NAME
+        watch.commit()
+    _queue(uuid)
+    left = (usage.refresh(max_age=usage.REFRESH_AFTER_CHECK_SECONDS)['data'] or {}).get('remaining')
+    flash('Firecrawl is now the fetch method of this watch, it is being checked again.'
+          + (f' {_number(left)} Firecrawl fetch credits remaining.' if left is not None else ''))
+    return redirect(url_for('watchlist.index'))
+
+
+def _queue(uuid):
+    """Check the watch now. The queue is not part of the plugin API, so a change there only costs the immediate recheck."""
+    from loguru import logger
+    try:
+        from changedetectionio import queuedWatchMetaData, worker_pool
+        from changedetectionio.flask_app import update_q
+        worker_pool.queue_item_async_safe(update_q, queuedWatchMetaData.PrioritizedItem(priority=1, item={'uuid': uuid}))
+    except Exception as e:
+        logger.warning(f'Firecrawl: watch {uuid} not queued for a recheck: {e}')
+
+
 _BLOCKED = re.compile(r'\b(403|429)\b')
 
 
 @hookimpl
 def watch_list_error_actions(watch, datastore, last_error):
-    """Next to the error of a watch that a site blocked: a link to that watch's fetch method, with Firecrawl
-    pointed out. The choice is made there, where every other fetch method is chosen, nothing is switched by the link.
+    """Next to the error of a watch that a site blocked: a link to enable(), which switches that watch to Firecrawl
+    and checks it again. The link has the CSRF token of this session, the hook only takes links and not forms.
     Needs a changedetection.io that has this hook, older ones never call it."""
     if not _BLOCKED.search(str(last_error or '')) or _watch_uses_firecrawl(watch):
         return None
     if not config.is_configured() or usage.level() == 'out':
         # Nothing to fetch with: the sidebar says why
         return None
+    from flask_wtf.csrf import generate_csrf
     return {
         'label': 'Enable Firecrawl',
-        'title': 'Fetch this page through Firecrawl, for tough to fetch web-pages',
-        'endpoint': 'ui.ui_edit.edit_page',
-        'endpoint_args': {'uuid': watch.get('uuid'), '_anchor': 'request', 'attention': 'fetch_backend', 'attention_value': FETCHER_NAME},
+        'title': 'Switch this watch to Firecrawl, for tough to fetch web-pages, and check it again',
+        'endpoint': f'{PLUGIN_ID}.enable',
+        'endpoint_args': {'uuid': watch.get('uuid'), 'csrf_token': generate_csrf()},
         'icon': {'filename': FLAME_FILE, 'group': 'plugin', 'alt': 'Firecrawl'},
     }
