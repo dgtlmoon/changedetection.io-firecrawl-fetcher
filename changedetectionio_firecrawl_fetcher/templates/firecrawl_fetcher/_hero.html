@@ -2,52 +2,52 @@
 <div class="fc-hero fc-rise">
     <div class="fc-top">
         <img class="fc-flame" src="{{ flame_url }}" alt="Firecrawl">
-        <h1 class="fc-brand">Firecrawl<small>For tough to fetch web-pages</small></h1>
+        <h1 class="fc-brand">Firecrawl<small>{{ _('For tough to fetch web-pages') }}</small></h1>
         {% if configured and not remote_error %}
             {# Connected: only the dot. Where and which key is nobody's business on a shared screen #}
             {% set connected_to = 'Firecrawl' if is_default_api else 'Firecrawl GATEWAY' %}
-            <span class="fc-chip is-dot-only" id="fc-connection" title="{{ connected_to }} connected{{ ', running low on checks' if level == 'low' else (', no checks left' if level == 'out' else '') }}">
+            <span class="fc-chip is-dot-only" id="fc-connection" title="{% if level == 'low' %}{{ _('%(who)s connected, running low on checks', who=connected_to) }}{% elif level == 'out' %}{{ _('%(who)s connected, no checks left', who=connected_to) }}{% else %}{{ _('%(who)s connected', who=connected_to) }}{% endif %}">
                 <span class="fc-dot is-{{ level }}"></span>
             </span>
         {% else %}
-            <span class="fc-chip" id="fc-connection" title="Where checks are sent, and the key that is used">
+            <span class="fc-chip" id="fc-connection" title="{{ _('Where checks are sent, and the key that is used') }}">
                 <span class="fc-dot is-{{ 'error' if remote_error else level }}"></span>
-                {%- if configured %}{{ api_url|replace('https://', '')|replace('http://', '') }} &middot; {{ masked_key }}{% else %}not set up{% endif -%}
+                {%- if configured %}{{ api_url|replace('https://', '')|replace('http://', '') }} &middot; {{ masked_key }}{% else %}{{ _('not set up') }}{% endif -%}
             </span>
         {% endif %}
     </div>
 
     {% if not configured %}
         <div class="fc-balance">
-            <div class="fc-big-note"><b>One environment variable to go.</b>Set <code>FIRECRAWL_API_KEY</code> and restart, the details are below.{% if signup_is_referral %} <span id="fc-discount">New to Firecrawl? Get 10% off your first purchase with this link.</span>{% endif %}</div>
-            <a class="fc-cta" href="{{ signup_url }}" target="_blank" rel="noopener">Get a Firecrawl key</a>
+            <div class="fc-big-note"><b>{{ _('One environment variable to go.') }}</b>{{ _('Set %(variable)s and restart, the details are below.', variable='<code>FIRECRAWL_API_KEY</code>')|safe }}{% if signup_is_referral %} <span id="fc-discount">{{ _('New to Firecrawl? Get %(discount)s off your first purchase with this link.', discount='10%') }}</span>{% endif %}</div>
+            <a class="fc-cta" href="{{ signup_url }}" target="_blank" rel="noopener">{{ _('Get a Firecrawl key') }}</a>
         </div>
     {% elif remaining is none %}
         <div class="fc-balance">
-            <div class="fc-big-note"><b>Could not ask what is left.</b>{{ remote_error or 'No answer yet.' }}</div>
-            <a class="fc-cta is-quiet" href="{{ url_for(plugin_id ~ '.overview', refresh=1) }}">Ask again</a>
+            <div class="fc-big-note"><b>{{ _('Could not ask what is left.') }}</b>{{ remote_error or _('No answer yet.') }}</div>
+            <a class="fc-cta is-quiet" href="{{ url_for(plugin_id ~ '.overview', refresh=1) }}">{{ _('Ask again') }}</a>
         </div>
     {% else %}
         <div class="fc-balance">
             <div class="fc-big is-{{ level }}" id="fc-remaining">{{ number(remaining) }}</div>
             <div class="fc-big-note">
-                <b>checks left{% if plan %} of {{ number(plan) }}{% endif %}</b>
-                {%- if period_end %}until {{ period_end }}{% else %}one check uses one Firecrawl credit{% endif -%}
+                <b>{% if plan %}{{ _('checks left of %(plan)s', plan=number(plan)) }}{% else %}{{ _('checks left') }}{% endif %}</b>
+                {%- if period_end %}{{ _('until %(date)s', date=period_end) }}{% else %}{{ _('one check uses one Firecrawl credit') }}{% endif -%}
             </div>
             {% if manage_url %}
-                <a class="fc-cta" id="fc-get-more" href="{{ manage_url }}" target="_blank" rel="noopener">Get more checks</a>
+                <a class="fc-cta" id="fc-get-more" href="{{ manage_url }}" target="_blank" rel="noopener">{{ _('Get more checks') }}</a>
             {% elif is_default_api %}
-                <a class="fc-cta {{ '' if level in ('low', 'out') else 'is-quiet' }}" id="fc-get-more" href="{{ signup_url }}" target="_blank" rel="noopener">Get more checks</a>
+                <a class="fc-cta {{ '' if level in ('low', 'out') else 'is-quiet' }}" id="fc-get-more" href="{{ signup_url }}" target="_blank" rel="noopener">{{ _('Get more checks') }}</a>
             {% endif %}
         </div>
         {% if used_share is not none %}
-            <div class="fc-meter" role="img" aria-label="{{ used_share }}% used"><span style="width: {{ used_share }}%"></span></div>
-            <div class="fc-meter-legend"><span>{{ number(used) }} used</span><span>{{ used_share }}%</span></div>
+            <div class="fc-meter" role="img" aria-label="{{ _('%(share)s used', share=used_share ~ '%') }}"><span style="width: {{ used_share }}%"></span></div>
+            <div class="fc-meter-legend"><span>{{ _('%(number)s used', number=number(used)) }}</span><span>{{ used_share }}%</span></div>
         {% endif %}
         {% if level == 'out' %}
-            <div class="fc-alert">No checks left. Watches that use Firecrawl show an error until there are more.</div>
+            <div class="fc-alert">{{ _('No checks left. Watches that use Firecrawl show an error until there are more.') }}</div>
         {% elif remote_error %}
-            <div class="fc-alert">The last try to ask what is left failed: {{ remote_error }} The number is from {{ asked_at }}.</div>
+            <div class="fc-alert">{{ _('The last try to ask what is left failed: %(why)s The number is from %(when)s.', why=remote_error, when=asked_at) }}</div>
         {% endif %}
     {% endif %}
     {% if configured %}

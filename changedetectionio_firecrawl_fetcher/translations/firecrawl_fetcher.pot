@@ -1,0 +1,485 @@
+# Translations template for changedetection.io-firecrawl-fetcher.
+# Copyright (C) 2026 the changedetection.io-firecrawl-fetcher contributors
+# This file is distributed under the same license as the changedetection.io-firecrawl-fetcher project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: changedetection.io-firecrawl-fetcher 0.0.6\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-20 17:17+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: changedetectionio_firecrawl_fetcher/config.py
+msgid "Your Firecrawl API key (starts with fc-)."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/config.py
+#, python-format
+msgid "Where the Firecrawl API is. Default %(url)s. Change it for a self-hosted Firecrawl or a gateway."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/config.py
+msgid ""
+"Two letter country to fetch from, for example US or DE. Default: Firecrawl decides. A country chosen on the Firecrawl"
+" page comes first."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/config.py
+msgid "basic, enhanced or auto. Default: Firecrawl decides."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/config.py
+msgid "Milliseconds to let the page settle before it is read. Default 2000."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/config.py
+msgid "For example \"403,429\": a check that gets one of these from another fetcher is retried with Firecrawl. Default: off."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "That country is not in the list. Nothing was saved."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl is only used by the watches that have it as their fetch method."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Its price is used when a page has none."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "Pages are fetched from %(country)s."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "That does not look like a Firecrawl key, they start with \"fc-\". Nothing was saved."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl does not know that key. Nothing was saved."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "The key could not be checked with Firecrawl, nothing was saved. %(why)s"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Your Firecrawl key is saved. Checks now go to your own Firecrawl account."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Your Firecrawl key was removed. Checks are back on the ones that come with this install."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "A watch that was removed"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "%(day)s: %(num)s check"
+msgid_plural "%(day)s: %(num)s checks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl - for tough to fetch web-pages"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "set up"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl - not set up yet"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl - no checks left"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "%(number)s left"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "Firecrawl - only %(number)s checks left"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "low"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "Firecrawl - fewer than %(number)s checks left"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Fetched with Firecrawl"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "That watch has the fetch method it had before."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "That \"Enable Firecrawl\" link was too old or not from this page, the watch was not changed. Please try it again."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl has no key or no credits left, the watch was not changed."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Firecrawl is now the fetch method of this watch, it is being checked again."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "%(number)s Firecrawl fetch credits remaining."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Enable Firecrawl"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
+msgid "Switch this watch to Firecrawl, for tough to fetch web-pages, and check it again"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "For tough to fetch web-pages"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "%(who)s connected, running low on checks"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "%(who)s connected, no checks left"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "%(who)s connected"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "Where checks are sent, and the key that is used"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "not set up"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "One environment variable to go."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "Set %(variable)s and restart, the details are below."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "New to Firecrawl? Get %(discount)s off your first purchase with this link."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "Get a Firecrawl key"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "Could not ask what is left."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "No answer yet."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "Ask again"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "checks left of %(plan)s"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "checks left"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "until %(date)s"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "one check uses one Firecrawl credit"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "Get more checks"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "%(share)s used"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "%(number)s used"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+msgid "No checks left. Watches that use Firecrawl show an error until there are more."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "The last try to ask what is left failed: %(why)s The number is from %(when)s."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/_hero.html
+#, python-format
+msgid "View all Firecrawl %(flame)s page watches."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "What needs to be set"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid ""
+"The plugin is installed and reads its settings from environment variables of changedetection.io. Only the first one "
+"is needed."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "needed"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid ""
+"A key is free to try at %(firecrawl)s, and new users get %(discount)s off their first purchase with this link. More "
+"in the %(readme)s."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid "A key is free to try at %(firecrawl)s. More in the %(readme)s."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Checks, last 30 days"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid "sent from this install, %(paid)s paid for"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "sent from this install"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Watches on Firecrawl"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "have it as their fetch method"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Checks per day"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "today"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Your own Firecrawl key"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "KEY IS SET"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Your Firecrawl key is set"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "remove key"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Checks go to your own Firecrawl account. Remove the key to go back to the checks that come with this install."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid "Get more %(firecrawl)s page checks here"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid ""
+"New to Firecrawl? This link gives %(discount)s off your first purchase. Enter your key below and checks go to your "
+"own Firecrawl account."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Enter your Firecrawl key"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Save"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid "Automatically switch to Firecrawl on %(codes)s (Access denied)"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid ""
+"A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list "
+"below."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Use Firecrawl's price when the page has none"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid ""
+"For restock and price watches on shops such as Amazon. No extra cost. It's not always absolutely perfect, compare it "
+"with the page."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Firecrawl country"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Firecrawl decides"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid ""
+"Where pages are fetched from, for sites that only answer visitors from their own country. Type a few letters of its "
+"name. For every watch that uses Firecrawl."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Always through Firecrawl"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Site"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Watches"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid "From %(file)s in the datastore. Whatever fetch method the watch has."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Switched to Firecrawl automatically"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Was refused with"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "When"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Watch"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Switch back"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Where the checks went"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Checks"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Paid for"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Last"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Nothing yet. Checks appear here once a watch uses Firecrawl."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "How to use it"
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Open a watch that a site blocks and choose <b>Edit</b>, then the <b>Request</b> tab."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Pick <b>Firecrawl</b> as the fetch method and save. A blocked watch also offers it in the watch list."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Each check of that watch uses one check here. A site that still answers 401, 403 or 429 costs nothing."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "Firecrawl and its logo belong to their owner, this plugin is not made by them."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "The links to Firecrawl are referral links: signing up through them supports changedetection.io, at no cost to you."
+msgstr ""
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+msgid "About this plugin"
+msgstr ""
+
