@@ -177,16 +177,28 @@ def countries():
     return _countries
 
 
+def country_of(typed):
+    """What was typed or picked in "Firecrawl country" -> 'IT'. As the list has it, "Italy (IT)", or only the name or
+    the code, in any case. None when it is not a country of the list."""
+    typed = (typed or '').strip()
+    picked = re.search(r'\(([A-Za-z]{2})\)$', typed)
+    code = (picked.group(1) if picked else typed).upper()
+    if code in countries():
+        return code
+    return next((code for code, name in countries().items() if name.casefold() == typed.casefold()), None)
+
+
 @blueprint.route('/settings', methods=['POST'])
 def save_settings():
     if not datastore:
         abort(503)
-    country = (request.form.get('country') or '').strip().upper()
-    if country and country not in countries():
+    typed = (request.form.get('country') or '').strip()
+    country = country_of(typed)
+    if typed and not country:
         flash('That country is not in the list. Nothing was saved.', 'error')
         return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
-                  use_product_data=bool(request.form.get('use_product_data')), country=country)
+                  use_product_data=bool(request.form.get('use_product_data')), country=country or '')
     flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
            else 'Firecrawl is only used by the watches that have it as their fetch method.')
           + (" Its price is used when a page has none." if use_product_data() else '')

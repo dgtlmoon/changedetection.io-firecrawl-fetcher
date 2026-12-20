@@ -4,6 +4,7 @@
 """
 import json
 import os
+import re
 import zlib
 
 import pytest
@@ -452,26 +453,32 @@ def test_country_is_chosen_on_the_firecrawl_page(client, firecrawl, firecrawl_en
     from changedetectionio_firecrawl_fetcher import config
     watch = add_watch(client)
     save = lambda **data: client.post(url_for('firecrawl_fetcher.save_settings'), data=data, follow_redirects=True).get_data(as_text=True)  # noqa: E731
+    field = lambda page: re.search(r'<input type="text" name="country" [^>]*>', page).group(0)  # noqa: E731
 
-    # A list of every country by name, nothing chosen: Firecrawl decides
+    # A field that offers every country by name as it is typed, nothing chosen: Firecrawl decides
     assert len(plugin.countries()) == 249 and list(plugin.countries())[:2] == ['AF', 'AX']
     assert not {'EU', 'UN', 'ZZ'} & set(plugin.countries())
     page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
-    assert '<strong>Firecrawl country</strong>' in page and '<select name="country" id="fc-country">' in page
-    assert '<option value="">Firecrawl decides</option>' in page and '<option value="IT" >Italy (IT)</option>' in page
+    assert '<strong>Firecrawl country</strong>' in page and 'list="fc-countries" value="" placeholder="Firecrawl decides"' in field(page)
+    assert '<datalist id="fc-countries">' in page and page.count('<option value="') == 249 and '<option value="Italy (IT)"></option>' in page
     check(client, watch)
     assert 'location' not in firecrawl.requests[-1]['json']
 
-    answer = save(country='IT')
-    assert 'Pages are fetched from Italy.' in answer and '<option value="IT" selected>Italy (IT)</option>' in answer
+    # As the list gives it
+    answer = save(country='Italy (IT)')
+    assert 'Pages are fetched from Italy.' in answer and 'value="Italy (IT)"' in field(answer)
     check(client, watch)
     assert firecrawl.requests[-1]['json']['location'] == {'country': 'IT'}
     plugin.settings.reset()
     assert config.country() == 'IT', 'it was saved: still set after a restart'
+    # Or only the name or the code, in any case
+    for typed, code in (('france', 'FR'), (' jp ', 'JP'), ('Åland Islands', 'AX'), ('italy (it)', 'IT')):
+        save(country=typed)
+        assert config.country() == code, typed
 
     # Not in the list: nothing is saved, the other settings stay too
-    for wrong in ('Italy', 'EU', 'ZZ', 'I<'):
-        assert 'That country is not in the list' in save(country=wrong, auto_when_blocked='y')
+    for wrong in ('Ital', 'EU', 'ZZ', 'I<', 'Italy (ZZ)'):
+        assert 'That country is not in the list' in save(country=wrong, auto_when_blocked='y'), wrong
         assert config.country() == 'IT' and not plugin.fallback_codes()
 
     # The page comes before the environment variable, which is used when nothing is chosen
@@ -479,6 +486,6 @@ def test_country_is_chosen_on_the_firecrawl_page(client, firecrawl, firecrawl_en
     assert config.country() == 'IT'
     answer = save(country='')
     assert config.country() == 'DE' and 'Pages are fetched from Germany.' in answer
-    assert '<option value="">Germany (FIRECRAWL_COUNTRY)</option>' in answer and 'selected' not in answer.split('id="fc-country"')[1].split('</select>')[0]
+    assert 'value="" placeholder="Germany (FIRECRAWL_COUNTRY)"' in field(answer)
     firecrawl_env.delenv('FIRECRAWL_COUNTRY')
     assert config.country() is None
