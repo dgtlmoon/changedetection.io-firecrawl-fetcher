@@ -48,8 +48,9 @@ When a watch is refused with a 403 or 429, its row in the watch list offers Fire
 
 [![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)](https://firecrawl.link/leigh)
 
-The link opens that watch's **Request** tab with the fetch method pointed out, where Firecrawl is one of the choices,
-with its flame, next to the built-in ones. Choose it and save, as with any other fetch method.
+The link makes Firecrawl the fetch method of that watch and checks it again right away. A message says so, and how
+many Firecrawl fetch credits remain. Firecrawl is also one of the choices in every watch's **Request** tab, with its
+flame, next to the built-in ones.
 
 ## Install
 
