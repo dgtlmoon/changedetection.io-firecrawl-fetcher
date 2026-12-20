@@ -89,6 +89,16 @@ services:
                 <small>For restock and price watches on shops such as Amazon. No extra cost. It's not always absolutely perfect, compare it with the page.</small>
             </span>
         </label>
+        <label class="fc-field" for="fc-country">
+            <strong>Firecrawl country</strong>
+            <input type="text" name="country" id="fc-country" list="fc-countries" value="{{ (countries[page_country] ~ ' (' ~ page_country ~ ')') if page_country }}" placeholder="{{ (countries.get(env_country, env_country) ~ ' (FIRECRAWL_COUNTRY)') if env_country else 'Firecrawl decides' }}" autocomplete="off" spellcheck="false">
+            <datalist id="fc-countries">
+                {% for code, name in countries.items() %}
+                <option value="{{ name }} ({{ code }})"></option>
+                {% endfor %}
+            </datalist>
+            <small>Where pages are fetched from, for sites that only answer visitors from their own country. Type a few letters of its name. For every watch that uses Firecrawl.</small>
+        </label>
         </div>
         <button type="submit" class="fc-cta fc-cta-small">Save</button>
     </form>

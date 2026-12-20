@@ -167,12 +167,25 @@
     #firecrawl-fetcher pre b { color: #ff9a5c; font-weight: 400; }
     #firecrawl-fetcher .fc-env td:first-child { white-space: nowrap; }
     #firecrawl-fetcher .fc-tag { font: 700 0.66rem var(--fc-mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--fc-heat-soft); color: var(--fc-heat); margin-inline-start: 6px; }
-    #firecrawl-fetcher .fc-switch { display: flex; align-items: center; gap: 18px; }
+    /* The settings one under the other, and Save for all of them at the end, in the middle */
+    #firecrawl-fetcher .fc-switch { display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
+    #firecrawl-fetcher .fc-switch .fc-cta-small { align-self: center; }
     #firecrawl-fetcher .fc-switch-list { flex: 1; display: flex; flex-direction: column; gap: 16px; }
     #firecrawl-fetcher .fc-switch label { display: flex; align-items: flex-start; gap: 12px; flex: 1; cursor: pointer; margin: 0; }
     #firecrawl-fetcher .fc-switch input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: #FA5D19; flex: none; }
     #firecrawl-fetcher .fc-switch strong { display: block; font-size: 1rem; }
     #firecrawl-fetcher .fc-switch small { display: block; margin-top: 4px; opacity: 0.7; line-height: 1.45; font-size: 0.82rem; }
+    /* A setting that is typed, with a list of what it can be: its name and the field on one line, what it is for under them. The field is as
+       wide as a country's name, not as the panel. The text starts where the text of the switches starts */
+    #firecrawl-fetcher .fc-switch label.fc-field {
+        display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 14px; cursor: default; padding-inline-start: 32px;
+    }
+    #firecrawl-fetcher .fc-switch label.fc-field small { grid-column: 1 / -1; margin-top: 0; }
+    #firecrawl-fetcher .fc-switch input[type=text] {
+        justify-self: start; width: 16em; max-width: 100%; min-width: 0; height: auto; margin: 0; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: 0.9rem;
+        border: 2px solid var(--fc-heat); background-color: var(--color-background); color: inherit;
+    }
+    #firecrawl-fetcher .fc-switch input[type=text]:focus { outline: 2px solid var(--fc-heat); outline-offset: 1px; }
     #firecrawl-fetcher .fc-cta-small { padding: 8px 18px; font-size: 0.9rem; box-shadow: none; flex: none; }
     #firecrawl-fetcher .fc-link-button { background: none; border: 0; padding: 0; font: inherit; color: #FA5D19; cursor: pointer; text-decoration: underline; }
     #firecrawl-fetcher .fc-table form { margin: 0; }
@@ -244,8 +257,7 @@
         #firecrawl-fetcher .fc-own-row { flex-direction: column; align-items: stretch; }
         #firecrawl-fetcher .fc-own-row input[type=password], #firecrawl-fetcher .fc-own-row input[type=text] { flex: none; width: 100%; box-sizing: border-box; }
         #firecrawl-fetcher .fc-own-row .fc-cta-small { align-self: center; }
-        #firecrawl-fetcher .fc-switch { flex-direction: column; align-items: stretch; }
-        #firecrawl-fetcher .fc-switch .fc-cta-small { align-self: flex-start; }
+        #firecrawl-fetcher .fc-switch label.fc-field { grid-template-columns: 1fr; row-gap: 8px; }
         /* Names keep their words whole, a date goes on two lines to leave them the room */
         #firecrawl-fetcher .fc-table .num { white-space: normal; font-size: 0.8rem; }
         #firecrawl-fetcher .fc-table td:first-child { overflow-wrap: break-word; }

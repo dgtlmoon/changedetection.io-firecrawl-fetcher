@@ -48,8 +48,9 @@ When a watch is refused with a 403 or 429, its row in the watch list offers Fire
 
 [![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)](https://firecrawl.link/leigh)
 
-The link opens that watch's **Request** tab with the fetch method pointed out, where Firecrawl is one of the choices,
-with its flame, next to the built-in ones. Choose it and save, as with any other fetch method.
+The link makes Firecrawl the fetch method of that watch and checks it again right away. A message says so, and how
+many Firecrawl fetch credits remain. Firecrawl is also one of the choices in every watch's **Request** tab, with its
+flame, next to the built-in ones.
 
 ## Install
 
@@ -87,7 +88,7 @@ All of them are environment variables.
 |---|---|
 | `FIRECRAWL_API_KEY` | Your Firecrawl API key (starts with `fc-`). The only one that is needed. |
 | `FIRECRAWL_API_URL` | Where the Firecrawl API is. Default `https://api.firecrawl.dev`. Change it for a self-hosted Firecrawl or for the gateway below. |
-| `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. |
+| `FIRECRAWL_COUNTRY` | Two letter country to fetch from, for example `US` or `DE`. Default: Firecrawl decides. Also on the Firecrawl page, "Firecrawl country", where the name is typed and picked from a list: what is chosen there comes first. |
 | `FIRECRAWL_PROXY` | `basic`, `enhanced` or `auto`. Default is `auto`: Firecrawl tries `basic` first and `enhanced` when that fails. |
 | `FIRECRAWL_WAIT_MS` | Milliseconds to let the page settle before it is read. Default `2000`. |
 | `FIRECRAWL_FALLBACK_STATUS_CODES` | For example `403,429`: which answers the switch below acts on. Default `403`. Setting it also switches it on, until the switch on the page is saved. |
