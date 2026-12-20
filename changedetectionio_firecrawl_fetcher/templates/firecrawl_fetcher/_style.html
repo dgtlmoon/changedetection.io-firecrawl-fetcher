@@ -163,13 +163,15 @@
     #firecrawl-fetcher pre b { color: #ff9a5c; font-weight: 400; }
     #firecrawl-fetcher .fc-env td:first-child { white-space: nowrap; }
     #firecrawl-fetcher .fc-tag { font: 700 0.66rem var(--fc-mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--fc-heat-soft); color: var(--fc-heat); margin-inline-start: 6px; }
-    #firecrawl-fetcher .fc-switch { display: flex; align-items: center; gap: 18px; }
+    /* The settings one under the other, and Save for all of them at the end */
+    #firecrawl-fetcher .fc-switch { display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
+    #firecrawl-fetcher .fc-switch .fc-cta-small { align-self: flex-end; }
     #firecrawl-fetcher .fc-switch-list { flex: 1; display: flex; flex-direction: column; gap: 16px; }
     #firecrawl-fetcher .fc-switch label { display: flex; align-items: flex-start; gap: 12px; flex: 1; cursor: pointer; margin: 0; }
     #firecrawl-fetcher .fc-switch input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: #FA5D19; flex: none; }
     #firecrawl-fetcher .fc-switch strong { display: block; font-size: 1rem; }
     #firecrawl-fetcher .fc-switch small { display: block; margin-top: 4px; opacity: 0.7; line-height: 1.45; font-size: 0.82rem; }
-    /* A setting that is chosen from a list: its text lines up with the text of the switches above, the list is at the end */
+    /* A setting that is chosen from a list: its text lines up with the text of the switches above, the list ends where Save ends */
     #firecrawl-fetcher .fc-switch label.fc-field { align-items: center; cursor: default; padding-inline-start: 32px; }
     #firecrawl-fetcher .fc-switch label.fc-field span { flex: 1; }
     #firecrawl-fetcher .fc-switch select {
@@ -248,7 +250,6 @@
         #firecrawl-fetcher .fc-own-row { flex-direction: column; align-items: stretch; }
         #firecrawl-fetcher .fc-own-row input[type=password], #firecrawl-fetcher .fc-own-row input[type=text] { flex: none; width: 100%; box-sizing: border-box; }
         #firecrawl-fetcher .fc-own-row .fc-cta-small { align-self: center; }
-        #firecrawl-fetcher .fc-switch { flex-direction: column; align-items: stretch; }
         #firecrawl-fetcher .fc-switch .fc-cta-small { align-self: flex-start; }
         #firecrawl-fetcher .fc-switch label.fc-field { flex-direction: column; align-items: stretch; }
         #firecrawl-fetcher .fc-switch select { width: 100%; }
