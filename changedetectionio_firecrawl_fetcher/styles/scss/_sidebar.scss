@@ -1,0 +1,13 @@
+// The Firecrawl icon in changedetection.io's sidebar, on every page: outside #firecrawl-fetcher.
+// The red "!" on the icon while checks are running out blinks, see sidebar_svg() in plugin.py.
+@keyframes firecrawl-fetcher-blink {
+    0%, 50% { opacity: 1; }
+    75% { opacity: 0.12; }
+    100% { opacity: 1; }
+}
+
+.firecrawl-fetcher-warn { animation: firecrawl-fetcher-blink 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .firecrawl-fetcher-warn { animation: none; }
+}

@@ -39,3 +39,7 @@ test-datastore/
 *~
 .DS_Store
 Thumbs.db
+
+# The stylesheet is built with sass, see changedetectionio_firecrawl_fetcher/styles
+node_modules/
+package-lock.json

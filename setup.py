@@ -16,7 +16,8 @@ setup(
     },
     license='Apache-2.0',
     packages=find_packages(include=['changedetectionio_firecrawl_fetcher*']),
-    package_data={'changedetectionio_firecrawl_fetcher': ['templates/*/*.html', 'static/*.svg']},
+    package_data={'changedetectionio_firecrawl_fetcher': ['templates/*/*.html', 'static/*.svg', 'static/*.css', 'styles/package.json',
+                                                         'styles/scss/*.scss']},
     # changedetection.io itself is not listed, this is installed into it. requests, Flask and loguru come with it
     install_requires=[],
     entry_points={'changedetectionio': ['firecrawl_fetcher = changedetectionio_firecrawl_fetcher.plugin']},

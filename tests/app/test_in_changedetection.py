@@ -213,7 +213,7 @@ def test_under_300_checks_the_sidebar_icon_blinks_and_no_page_asks_firecrawl(cli
     check(client, watch)
     assert usage.remote()['data']['remaining'] == 299 and saved() is True
     page = sidebar()
-    assert '<g class="firecrawl-fetcher-warn">' in page and 'firecrawl-fetcher-blink' in page
+    assert '<g class="firecrawl-fetcher-warn">' in page
     # The flame is grey under the red "!", its own orange again without it
     assert 'fill="#999"' in plugin.sidebar_svg('ok', warn=True) and '#FA5D19' not in plugin.sidebar_svg('ok', warn=True)
     assert 'fill="#FA5D19"' in plugin.sidebar_svg('ok') and '#999' not in plugin.sidebar_svg('ok')
@@ -585,3 +585,23 @@ def test_nothing_is_changed_without_the_csrf_token(client, firecrawl, firecrawl_
         assert plugin.fallback_codes() == {403} and config.country() == 'IT'
     finally:
         app.config['WTF_CSRF_ENABLED'] = False
+
+
+def test_the_stylesheet_is_one_built_file_linked_on_every_page(client, firecrawl):
+    """The styles are styles/scss built to static/firecrawl-fetcher.css, served by changedetection.io and linked in
+    the <head> of every page: the plugin's own, and the others for the icon in the sidebar."""
+    href = url_for('static_content', group='plugin', filename='firecrawl-fetcher.css')
+    for page in (url_for('firecrawl_fetcher.overview'), url_for('watchlist.index')):
+        html = client.get(page).get_data(as_text=True)
+        head = html.split('</head>')[0]
+        assert re.search(rf'<link rel="stylesheet" href="{re.escape(href)}(\?v=[^"]+)?">', head), page
+    answer = client.get(href)
+    css = answer.get_data(as_text=True)
+    assert answer.status_code == 200 and answer.mimetype == 'text/css'
+    # The pages, and the blinking "!" of the sidebar icon
+    assert '#firecrawl-fetcher .fc-hero{' in css and '@keyframes firecrawl-fetcher-blink' in css and '.firecrawl-fetcher-warn{' in css
+    # Nothing in it reaches the rest of the app: every rule is under #firecrawl-fetcher or is the sidebar icon's
+    selectors = re.findall(r'(?:^|\})([^{}@]+)\{', re.sub(r'@(?:keyframes|media)[^{]*\{', '', css))
+    loose = [sel for sel in selectors for part in sel.split(',')
+             if not part.strip().startswith(('#firecrawl-fetcher', '.firecrawl-fetcher-')) and not re.fullmatch(r'[\d.%, ]+|from|to', part.strip())]
+    assert not loose, loose[:5]
