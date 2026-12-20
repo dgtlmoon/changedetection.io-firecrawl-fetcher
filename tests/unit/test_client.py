@@ -32,6 +32,18 @@ def test_request_follows_the_environment(firecrawl_env):
     assert body['location'] == {'country': 'DE'}
     assert body['proxy'] == 'enhanced'
     assert body['actions'] == [{'type': 'wait', 'milliseconds': 1500}]
+
+
+def test_the_wait_is_never_more_than_a_gateway_takes(monkeypatch):
+    """A long "wait before extracting" in changedetection.io (30 seconds, 50) was sent as it was: the gateway answered
+    HTTP 400 "The request waits 32000 ms in total, the most here is 15000 ms" and the check failed. It is cut."""
+    monkeypatch.setenv('FIRECRAWL_WAIT_MS', '2000')
+    for extra in (30_000, 50_000, 12_500):
+        body = client.build_scrape_request('https://example.test/', extra_wait_ms=extra)
+        assert body['actions'][0] == {'type': 'wait', 'milliseconds': 14_500}
+    assert client.build_scrape_request('https://example.test/', extra_wait_ms=12_499)['actions'][0]['milliseconds'] == 14_499
+    monkeypatch.setenv('FIRECRAWL_WAIT_MS', '60000')
+    assert client.build_scrape_request('https://example.test/')['actions'][0]['milliseconds'] == 14_500
     # Firecrawl's own limit
     assert client.build_scrape_request('https://example.test/', timeout_seconds=9999)['timeout'] == 300000
 

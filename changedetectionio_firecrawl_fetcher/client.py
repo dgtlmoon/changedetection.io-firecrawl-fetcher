@@ -18,6 +18,10 @@ USAGE_PATH = '/v2/team/credit-usage'
 # Firecrawl's own limit for one scrape, milliseconds
 MAX_TIMEOUT_MS = 300_000
 VIEWPORT = {'width': 1280, 'height': 1024}
+# The most a page is left to settle, milliseconds: FIRECRAWL_WAIT_MS and the "wait before extracting" of
+# changedetection.io together. A gateway refuses a request that waits longer than it allows (15000 unless it is set
+# otherwise) with HTTP 400, and the check fails; a wait cut to just under that still gets the page.
+MAX_WAIT_MS = 14_500
 
 
 class FirecrawlError(Exception):
@@ -58,7 +62,7 @@ def build_scrape_request(url, timeout_seconds=None, request_headers=None, includ
         'formats': ['rawHtml', {'type': 'screenshot', 'fullPage': True}],
         'viewport': dict(VIEWPORT),
         'timeout': timeout_ms,
-        'actions': [{'type': 'wait', 'milliseconds': config.wait_ms() + int(extra_wait_ms or 0)}],
+        'actions': [{'type': 'wait', 'milliseconds': min(config.wait_ms() + int(extra_wait_ms or 0), MAX_WAIT_MS)}],
     }
     if product:
         # What Firecrawl itself reads of the product (price, currency, in stock), in the same credit
