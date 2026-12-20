@@ -5,13 +5,13 @@
 
     {% if not configured %}
     <div class="fc-card fc-wide fc-rise" style="--i: 1" id="fc-setup">
-        <h3>What needs to be set</h3>
-        <p style="margin-top: 0">The plugin is installed and reads its settings from environment variables of changedetection.io. Only the first one is needed.</p>
+        <h3>{{ _('What needs to be set') }}</h3>
+        <p style="margin-top: 0">{{ _('The plugin is installed and reads its settings from environment variables of changedetection.io. Only the first one is needed.') }}</p>
         <table class="fc-table fc-env">
             <tbody>
             {% for name, what, required in env_vars %}
                 <tr>
-                    <td><code>{{ name }}</code>{% if required %}<span class="fc-tag">needed</span>{% endif %}</td>
+                    <td><code>{{ name }}</code>{% if required %}<span class="fc-tag">{{ _('needed') }}</span>{% endif %}</td>
                     <td>{{ what }}</td>
                 </tr>
             {% endfor %}
@@ -22,51 +22,60 @@ services:
   changedetection:
     environment:
       - <b>FIRECRAWL_API_KEY=fc-your-key</b></pre>
-        <p class="fc-foot">A key is free to try at <a href="{{ signup_url }}" target="_blank" rel="noopener">firecrawl.dev</a>{% if signup_is_referral %}, and new users get 10% off their first purchase with this link{% endif %}. More in the <a href="{{ readme_url }}" target="_blank" rel="noopener">README</a>.</p>
+        {# Whole sentences for a translator, the links stay inside them #}
+        {% set firecrawl_link %}<a href="{{ signup_url }}" target="_blank" rel="noopener">firecrawl.dev</a>{% endset %}
+        {% set readme_link %}<a href="{{ readme_url }}" target="_blank" rel="noopener">README</a>{% endset %}
+        <p class="fc-foot">
+            {%- if signup_is_referral -%}
+                {{ _('A key is free to try at %(firecrawl)s, and new users get %(discount)s off their first purchase with this link. More in the %(readme)s.', firecrawl=firecrawl_link, discount='10%', readme=readme_link)|safe }}
+            {%- else -%}
+                {{ _('A key is free to try at %(firecrawl)s. More in the %(readme)s.', firecrawl=firecrawl_link, readme=readme_link)|safe }}
+            {%- endif -%}
+        </p>
     </div>
     {% else %}
     <div class="fc-grid">
         <div class="fc-card fc-rise" style="--i: 1">
-            <h3>Checks, last 30 days</h3>
+            <h3>{{ _('Checks, last 30 days') }}</h3>
             <div class="fc-stat" id="fc-checks-30">{{ number(summary.checks) }}</div>
-            <div class="fc-stat-note">sent from this install{% if summary.credits != summary.checks %}, {{ number(summary.credits) }} paid for{% endif %}</div>
+            <div class="fc-stat-note">{% if summary.credits != summary.checks %}{{ _('sent from this install, %(paid)s paid for', paid=number(summary.credits)) }}{% else %}{{ _('sent from this install') }}{% endif %}</div>
         </div>
         <div class="fc-card fc-rise" style="--i: 2">
-            <h3>Watches on Firecrawl</h3>
+            <h3>{{ _('Watches on Firecrawl') }}</h3>
             <div class="fc-stat">{{ number(using) }}</div>
-            <div class="fc-stat-note">have it as their fetch method</div>
+            <div class="fc-stat-note">{{ _('have it as their fetch method') }}</div>
         </div>
     </div>
 
     <div class="fc-card fc-wide fc-rise" style="--i: 4">
-        <h3>Checks per day</h3>
+        <h3>{{ _('Checks per day') }}</h3>
         <div class="fc-bars">
             {# A column for each day, as high as the graph: the tip shows for the whole column, also over a day with no bar #}
             {% for day in days %}<span class="fc-day {{ 'has' if day.checks }}" tabindex="0" role="img" aria-label="{{ day.tip }}" data-tip="{{ day.tip }}" style="--n: {{ loop.index }}"><i style="height: {{ day.height }}%"></i></span>{% endfor %}
         </div>
-        <div class="fc-axis"><span>{{ days[0].label }}</span><span>today</span></div>
+        <div class="fc-axis"><span>{{ days[0].label }}</span><span>{{ _('today') }}</span></div>
     </div>
 
     {% if gateway_install %}
     <div class="fc-card fc-wide fc-rise fc-own" style="--i: 5" id="fc-own-key">
         {% if own_key_set %}
-        <h3>Your own Firecrawl key</h3>
+        <h3>{{ _('Your own Firecrawl key') }}</h3>
         <div class="fc-own-row">
-            <input type="text" id="fc-own-key-set" value="" placeholder="KEY IS SET" disabled aria-label="Your Firecrawl key is set">
+            <input type="text" id="fc-own-key-set" value="" placeholder="{{ _('KEY IS SET') }}" disabled aria-label="{{ _('Your Firecrawl key is set') }}">
             <form method="POST" action="{{ url_for(plugin_id ~ '.remove_own_key') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="fc-link-button" id="fc-own-key-remove">remove key</button>
+                <button type="submit" class="fc-link-button" id="fc-own-key-remove">{{ _('remove key') }}</button>
             </form>
         </div>
-        <p class="fc-foot">Checks go to your own Firecrawl account. Remove the key to go back to the checks that come with this install.</p>
+        <p class="fc-foot">{{ _('Checks go to your own Firecrawl account. Remove the key to go back to the checks that come with this install.') }}</p>
         {% else %}
-        <a class="fc-more" id="fc-more-checks" href="{{ signup_url }}" target="_blank" rel="noopener">Get more <span><img src="{{ flame_url }}" alt=""> Firecrawl</span> page checks here</a>
-        <p class="fc-own-note">New to Firecrawl? This link gives 10% off your first purchase. Enter your key below and checks go to your own Firecrawl account.</p>
+        <a class="fc-more" id="fc-more-checks" href="{{ signup_url }}" target="_blank" rel="noopener">{{ _('Get more %(firecrawl)s page checks here', firecrawl='<span><img src="' ~ flame_url ~ '" alt=""> Firecrawl</span>')|safe }}</a>
+        <p class="fc-own-note">{{ _('New to Firecrawl? This link gives %(discount)s off your first purchase. Enter your key below and checks go to your own Firecrawl account.', discount='10%') }}</p>
         <form class="fc-own-row" method="POST" action="{{ url_for(plugin_id ~ '.save_own_key') }}" autocomplete="off">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="fc-own-key-input">Enter your Firecrawl key</label>
+            <label for="fc-own-key-input">{{ _('Enter your Firecrawl key') }}</label>
             <input type="password" id="fc-own-key-input" name="api_key" placeholder="fc-…" required autocomplete="new-password" spellcheck="false">
-            <button type="submit" class="fc-cta fc-cta-small">Save</button>
+            <button type="submit" class="fc-cta fc-cta-small">{{ _('Save') }}</button>
         </form>
         {% endif %}
     </div>
@@ -78,51 +87,51 @@ services:
         <label>
             <input type="checkbox" name="auto_when_blocked" value="y" {{ 'checked' if fallback_codes }}>
             <span>
-                <strong>Automatically switch to Firecrawl on {{ fallback_codes|join(', ') if fallback_codes else '403' }} (Access denied)</strong>
-                <small>A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list below.</small>
+                <strong>{{ _('Automatically switch to Firecrawl on %(codes)s (Access denied)', codes=(fallback_codes|join(', ') if fallback_codes else '403')) }}</strong>
+                <small>{{ _('A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list below.') }}</small>
             </span>
         </label>
         <label>
             <input type="checkbox" name="use_product_data" value="y" {{ 'checked' if use_product_data }}>
             <span>
-                <strong>Use Firecrawl's price when the page has none</strong>
-                <small>For restock and price watches on shops such as Amazon. No extra cost. It's not always absolutely perfect, compare it with the page.</small>
+                <strong>{{ _("Use Firecrawl's price when the page has none") }}</strong>
+                <small>{{ _("For restock and price watches on shops such as Amazon. No extra cost. It's not always absolutely perfect, compare it with the page.") }}</small>
             </span>
         </label>
         <label class="fc-field" for="fc-country">
-            <strong>Firecrawl country</strong>
-            <input type="text" name="country" id="fc-country" list="fc-countries" value="{{ (countries[page_country] ~ ' (' ~ page_country ~ ')') if page_country }}" placeholder="{{ (countries.get(env_country, env_country) ~ ' (FIRECRAWL_COUNTRY)') if env_country else 'Firecrawl decides' }}" autocomplete="off" spellcheck="false">
+            <strong>{{ _('Firecrawl country') }}</strong>
+            <input type="text" name="country" id="fc-country" list="fc-countries" value="{{ (countries[page_country] ~ ' (' ~ page_country ~ ')') if page_country }}" placeholder="{{ (countries.get(env_country, env_country) ~ ' (FIRECRAWL_COUNTRY)') if env_country else _('Firecrawl decides') }}" autocomplete="off" spellcheck="false">
             <datalist id="fc-countries">
                 {% for code, name in countries.items() %}
                 <option value="{{ name }} ({{ code }})"></option>
                 {% endfor %}
             </datalist>
-            <small>Where pages are fetched from, for sites that only answer visitors from their own country. Type a few letters of its name. For every watch that uses Firecrawl.</small>
+            <small>{{ _('Where pages are fetched from, for sites that only answer visitors from their own country. Type a few letters of its name. For every watch that uses Firecrawl.') }}</small>
         </label>
         </div>
-        <button type="submit" class="fc-cta fc-cta-small">Save</button>
+        <button type="submit" class="fc-cta fc-cta-small">{{ _('Save') }}</button>
     </form>
 
     {% if always %}
     <div class="fc-card fc-wide fc-rise" style="--i: 6" id="fc-always">
-        <h3>Always through Firecrawl</h3>
+        <h3>{{ _('Always through Firecrawl') }}</h3>
         <table class="fc-table">
-            <thead><tr><th>Site</th><th class="num">Watches</th></tr></thead>
+            <thead><tr><th>{{ _('Site') }}</th><th class="num">{{ _('Watches') }}</th></tr></thead>
             <tbody>
                 {% for pattern, count in always.items() %}
                 <tr><td><code>{{ pattern }}</code></td><td class="num">{{ number(count) }}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
-        <p class="fc-foot">From <code>{{ hosts_file }}</code> in the datastore. Whatever fetch method the watch has.</p>
+        <p class="fc-foot">{{ _('From %(file)s in the datastore. Whatever fetch method the watch has.', file='<code>' ~ hosts_file ~ '</code>')|safe }}</p>
     </div>
     {% endif %}
 
     {% if switched %}
     <div class="fc-card fc-wide fc-rise" style="--i: 6" id="fc-switched">
-        <h3>Switched to Firecrawl automatically</h3>
+        <h3>{{ _('Switched to Firecrawl automatically') }}</h3>
         <table class="fc-table">
-            <thead><tr><th>Watch</th><th class="num">Was refused with</th><th class="num">When</th><th class="num"></th></tr></thead>
+            <thead><tr><th>{{ _('Watch') }}</th><th class="num">{{ _('Was refused with') }}</th><th class="num">{{ _('When') }}</th><th class="num"></th></tr></thead>
             <tbody>
             {% for w in switched %}
                 <tr>
@@ -132,7 +141,7 @@ services:
                     <td class="num">
                         <form method="POST" action="{{ url_for(plugin_id ~ '.switch_back', uuid=w.uuid) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="fc-link-button">Switch back</button>
+                            <button type="submit" class="fc-link-button">{{ _('Switch back') }}</button>
                         </form>
                     </td>
                 </tr>
@@ -143,10 +152,10 @@ services:
     {% endif %}
 
     <div class="fc-card fc-wide fc-rise" style="--i: 6">
-        <h3>Where the checks went</h3>
+        <h3>{{ _('Where the checks went') }}</h3>
         {% if watches %}
         <table class="fc-table" id="fc-per-watch">
-            <thead><tr><th>Watch</th><th class="num">Checks</th><th class="num">Paid for</th><th class="num">Last</th></tr></thead>
+            <thead><tr><th>{{ _('Watch') }}</th><th class="num">{{ _('Checks') }}</th><th class="num">{{ _('Paid for') }}</th><th class="num">{{ _('Last') }}</th></tr></thead>
             <tbody>
             {% for w in watches %}
                 <tr>
@@ -159,20 +168,20 @@ services:
             </tbody>
         </table>
         {% else %}
-            <p class="fc-empty">Nothing yet. Checks appear here once a watch uses Firecrawl.</p>
+            <p class="fc-empty">{{ _('Nothing yet. Checks appear here once a watch uses Firecrawl.') }}</p>
         {% endif %}
     </div>
 
     <div class="fc-card fc-wide fc-rise" style="--i: 6">
-        <h3>How to use it</h3>
+        <h3>{{ _('How to use it') }}</h3>
         <ol class="fc-steps">
-            <li>Open a watch that a site blocks and choose <b>Edit</b>, then the <b>Request</b> tab.</li>
-            <li>Pick <b>Firecrawl</b> as the fetch method and save. A blocked watch also offers it in the watch list.</li>
-            <li>Each check of that watch uses one check here. A site that still answers 401, 403 or 429 costs nothing.</li>
+            <li>{{ _('Open a watch that a site blocks and choose <b>Edit</b>, then the <b>Request</b> tab.')|safe }}</li>
+            <li>{{ _('Pick <b>Firecrawl</b> as the fetch method and save. A blocked watch also offers it in the watch list.')|safe }}</li>
+            <li>{{ _('Each check of that watch uses one check here. A site that still answers 401, 403 or 429 costs nothing.') }}</li>
         </ol>
     </div>
     {% endif %}
 
-    <p class="fc-card fc-foot">Firecrawl and its logo belong to their owner, this plugin is not made by them.{% if signup_is_referral %} The links to Firecrawl are referral links: signing up through them supports changedetection.io, at no cost to you.{% endif %} <a href="{{ readme_url }}" target="_blank" rel="noopener">About this plugin</a>{% if plugin_version %} · v{{ plugin_version }}{% endif %}</p>
+    <p class="fc-card fc-foot">{{ _('Firecrawl and its logo belong to their owner, this plugin is not made by them.') }}{% if signup_is_referral %} {{ _('The links to Firecrawl are referral links: signing up through them supports changedetection.io, at no cost to you.') }}{% endif %} <a href="{{ readme_url }}" target="_blank" rel="noopener">{{ _('About this plugin') }}</a>{% if plugin_version %} · v{{ plugin_version }}{% endif %}</p>
 </div>
 {% endblock %}

@@ -55,7 +55,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       # requests, loguru and flask are from changedetection.io
-      - run: pip install . requests loguru flask pytest
+      # babel: the tests read the catalogs that are shipped
+      - run: pip install . requests loguru flask pytest babel
       - run: pytest -p no:cacheprovider tests/unit
 
   gateway:
@@ -128,7 +129,7 @@ jobs:
           python3 - <<'PY'
           import glob, pathlib, zipfile
           there = set(zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist())
-          need = {str(p) for p in pathlib.Path('changedetectionio_firecrawl_fetcher').rglob('*') if p.suffix in ('.py', '.html', '.svg', '.css', '.scss')}
+          need = {str(p) for p in pathlib.Path('changedetectionio_firecrawl_fetcher').rglob('*') if p.suffix in ('.py', '.html', '.svg', '.css', '.scss', '.pot', '.po', '.mo')}
           assert need and not need - there, f"Missing: {need - there}"
           assert not [n for n in there if n.startswith(('tests', 'gateway', 'firecrawl_gateway'))], "tests or the gateway are in the package"
           PY

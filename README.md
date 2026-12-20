@@ -284,6 +284,12 @@ pytest tests/unit tests/gateway          # against a fake Firecrawl, no key need
 
 CI also builds the gateway image and starts it from the example `docker-compose.yml`.
 
+## Translations
+
+The plugin ships its own translations and shows them in the language chosen in changedetection.io. German is the
+first one. How to change a text or add a language is in
+[`changedetectionio_firecrawl_fetcher/translations/README.md`](changedetectionio_firecrawl_fetcher/translations/README.md).
+
 ## Styles
 
 The plugin's stylesheet is SCSS in `changedetectionio_firecrawl_fetcher/styles/scss`. It is built to

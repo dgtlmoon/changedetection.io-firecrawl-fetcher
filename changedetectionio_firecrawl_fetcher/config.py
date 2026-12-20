@@ -3,6 +3,8 @@ import os
 import re
 import sys
 
+from .i18n import N_
+
 DEFAULT_API_URL = 'https://api.firecrawl.dev'
 FIRECRAWL_SITE = 'https://www.firecrawl.dev'
 # Where "Get a Firecrawl key" and "Get more checks" send somebody who uses Firecrawl directly: the project's link in
@@ -11,14 +13,15 @@ SIGNUP_URL = 'https://firecrawl.link/leigh'
 
 # name, what it is for, required. Shown on the overview page when the key is missing
 ENV_VARS = (
-    ('FIRECRAWL_API_KEY', 'Your Firecrawl API key (starts with fc-).', True),
-    ('FIRECRAWL_API_URL', f'Where the Firecrawl API is. Default {DEFAULT_API_URL}. Change it for a self-hosted Firecrawl or a gateway.', False),
-    ('FIRECRAWL_COUNTRY', 'Two letter country to fetch from, for example US or DE. Default: Firecrawl decides. '
-                          'A country chosen on the Firecrawl page comes first.', False),
-    ('FIRECRAWL_PROXY', 'basic, enhanced or auto. Default: Firecrawl decides.', False),
-    ('FIRECRAWL_WAIT_MS', 'Milliseconds to let the page settle before it is read. Default 2000.', False),
-    ('FIRECRAWL_FALLBACK_STATUS_CODES', 'For example "403,429": a check that gets one of these from another fetcher is retried with Firecrawl. '
-                                        'Default: off.', False),
+    # What each one is for is translated where it is shown, with url= the default address (plugin.py)
+    ('FIRECRAWL_API_KEY', N_('Your Firecrawl API key (starts with fc-).'), True),
+    ('FIRECRAWL_API_URL', N_('Where the Firecrawl API is. Default %(url)s. Change it for a self-hosted Firecrawl or a gateway.'), False),
+    ('FIRECRAWL_COUNTRY', N_('Two letter country to fetch from, for example US or DE. Default: Firecrawl decides. '
+                             'A country chosen on the Firecrawl page comes first.'), False),
+    ('FIRECRAWL_PROXY', N_('basic, enhanced or auto. Default: Firecrawl decides.'), False),
+    ('FIRECRAWL_WAIT_MS', N_('Milliseconds to let the page settle before it is read. Default 2000.'), False),
+    ('FIRECRAWL_FALLBACK_STATUS_CODES', N_('For example "403,429": a check that gets one of these from another fetcher is retried with Firecrawl. '
+                                           'Default: off.'), False),
 )
 
 

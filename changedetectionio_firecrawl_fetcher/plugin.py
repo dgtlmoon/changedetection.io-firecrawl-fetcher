@@ -7,9 +7,9 @@ import time
 
 from changedetectionio.plugin_api import hookimpl
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from flask_babel import ngettext
 
-from . import client, config, hosts, settings, usage
+from . import client, config, hosts, i18n, settings, usage
+from .i18n import _, ngettext
 
 PLUGIN_ID = 'firecrawl_fetcher'
 # Fetcher names must start with 'html_', this is what is stored in a watch's 'fetch_backend'
@@ -23,6 +23,13 @@ README_URL = 'https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher#r
 datastore = None
 
 blueprint = Blueprint(PLUGIN_ID, __name__, template_folder='templates')
+
+
+@blueprint.context_processor
+def _translations():
+    """On the plugin's own pages `_()` asks the plugin's catalog first, then changedetection.io's (i18n.py). It gives a
+    plain string as the app's `_()` does, so base.html around the page is drawn as on every other page."""
+    return {'_': _}
 
 # Firecrawl's flame, as they publish it (https://www.firecrawl.dev/brand), placed in the 24x24 box of the sidebar icons.
 # The dot is ours: it is drawn when checks are running out.
@@ -74,19 +81,18 @@ def _day(epoch, format):
     from datetime import datetime, timezone
 
     from babel.dates import format_date
-    from flask_babel import get_locale
     day = datetime.fromtimestamp(epoch, tz=timezone.utc).date()
     try:
-        return format_date(day, format=format, locale=str(get_locale() or 'en_GB'))
+        return format_date(day, format=format, locale=i18n.locale() or 'en_GB')
     except Exception:
         return format_date(day, format=format, locale='en_GB')
 
 
 def _period_end(value):
-    """'2027-01-31T23:59:59Z' -> '31 January 2027', or what was sent when it is not a date."""
+    """'2027-01-31T23:59:59Z' -> '31 January 2027' as the language of the page writes it, or what was sent when it is not a date."""
     from datetime import datetime
     try:
-        return datetime.fromisoformat(str(value).replace('Z', '+00:00')).strftime('%-d %B %Y')
+        return _day(datetime.fromisoformat(str(value).replace('Z', '+00:00')).timestamp(), 'long')
     except ValueError:
         return str(value or '')
 
@@ -132,7 +138,7 @@ def _page_context():
         'api_url': config.api_url(),
         'is_default_api': config.api_url() == config.DEFAULT_API_URL,
         'masked_key': config.masked_key(),
-        'env_vars': config.ENV_VARS,
+        'env_vars': [(name, _(what, url=config.DEFAULT_API_URL), needed) for name, what, needed in config.ENV_VARS],
         'fallback_codes': sorted(fallback_codes()),
         'fallback_from_env': bool(config.fallback_status_codes()),
         'country': config.country(),
@@ -193,18 +199,23 @@ _countries = {}
 
 def countries():
     """'IT' -> 'Italy' for every ISO 3166-1 country, by name: what "Firecrawl country" offers. The names are Babel's,
-    which changedetection.io comes with."""
-    if not _countries:
+    which changedetection.io comes with, in the language of the page ('IT' -> 'Italien')."""
+    language = i18n.locale() or 'en'
+    if language not in _countries:
         from babel import Locale
-        names = {code: name for code, name in Locale('en').territories.items()
+        try:
+            territories = Locale.parse(language).territories
+        except Exception:
+            territories = Locale('en').territories
+        names = {code: name for code, name in territories.items()
                  if len(code) == 2 and code.isalpha() and code not in _NOT_COUNTRIES}
         # "Åland Islands" is with the A's and not after Zimbabwe
         import unicodedata
 
         def without_accents(item):
             return ''.join(c for c in unicodedata.normalize('NFKD', item[1]) if not unicodedata.combining(c)).casefold()
-        _countries.update(sorted(names.items(), key=without_accents))
-    return _countries
+        _countries[language] = dict(sorted(names.items(), key=without_accents))
+    return _countries[language]
 
 
 def country_of(typed):
@@ -225,14 +236,18 @@ def save_settings():
     typed = (request.form.get('country') or '').strip()
     country = country_of(typed)
     if typed and not country:
-        flash('That country is not in the list. Nothing was saved.', 'error')
+        flash(_('That country is not in the list. Nothing was saved.'), 'error')
         return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
                   use_product_data=bool(request.form.get('use_product_data')), country=country or '')
-    flash(('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.' if fallback_codes()
-           else 'Firecrawl is only used by the watches that have it as their fetch method.')
-          + (" Its price is used when a page has none." if use_product_data() else '')
-          + (f' Pages are fetched from {countries().get(config.country(), config.country())}.' if config.country() else ''))
+    # Sentences of their own, each one whole for a translator
+    said = [_('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.') if fallback_codes()
+            else _('Firecrawl is only used by the watches that have it as their fetch method.')]
+    if use_product_data():
+        said.append(_('Its price is used when a page has none.'))
+    if config.country():
+        said.append(_('Pages are fetched from %(country)s.', country=countries().get(config.country(), config.country())))
+    flash(' '.join(said))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -252,18 +267,18 @@ def save_own_key():
         abort(404)
     key = (request.form.get('api_key') or '').strip()
     if not config.KEY_FORMAT.fullmatch(key):
-        flash('That does not look like a Firecrawl key, they start with "fc-". Nothing was saved.', 'error')
+        flash(_('That does not look like a Firecrawl key, they start with "fc-". Nothing was saved.'), 'error')
         return redirect(url_for(f'{PLUGIN_ID}.overview'))
     try:
         client.credit_usage(key=key)
     except client.FirecrawlError as e:
         refused = e.status_code in (401, 403)
-        flash(('Firecrawl does not know that key. Nothing was saved.' if refused
-               else f"The key could not be checked with Firecrawl, nothing was saved. {str(e).replace(key, '[key]')}"), 'error')
+        flash((_('Firecrawl does not know that key. Nothing was saved.') if refused
+               else _('The key could not be checked with Firecrawl, nothing was saved. %(why)s', why=str(e).replace(key, '[key]'))), 'error')
         return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, own_api_key=key)
     _key_changed()
-    flash('Your Firecrawl key is saved. Checks now go to your own Firecrawl account.')
+    flash(_('Your Firecrawl key is saved. Checks now go to your own Firecrawl account.'))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -275,7 +290,7 @@ def remove_own_key():
         abort(404)
     settings.save(datastore.datastore_path, own_api_key='')
     _key_changed()
-    flash('Your Firecrawl key was removed. Checks are back on the ones that come with this install.')
+    flash(_('Your Firecrawl key was removed. Checks are back on the ones that come with this install.'))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -286,7 +301,7 @@ def overview():
     watches = []
     for row in summary['per_watch']:
         watch = datastore.data['watching'].get(row['uuid']) if datastore else None
-        watches.append({'uuid': row['uuid'] if watch else None, 'label': watch.label if watch else 'A watch that was removed',
+        watches.append({'uuid': row['uuid'] if watch else None, 'label': watch.label if watch else _('A watch that was removed'),
                         'checks': row['checks'], 'credits': row['credits'], 'last': _when(row['last'])})
     using = sum(1 for w in datastore.data['watching'].values() if _watch_uses_firecrawl(w)) if datastore else 0
     peak = max((d['checks'] for d in summary['per_day']), default=0) or 1
@@ -329,19 +344,20 @@ def register_sidebar_items(datastore):
     level = usage.level()
     data = usage.remote()['data'] or {}
     badge = None
-    title = 'Firecrawl - for tough to fetch web-pages'
+    title = _('Firecrawl - for tough to fetch web-pages')
     if level == 'setup':
-        badge, title = 'set up', 'Firecrawl - not set up yet'
+        badge, title = _('set up'), _('Firecrawl - not set up yet')
     elif level == 'out':
-        badge, title = '0 left', 'Firecrawl - no checks left'
+        badge, title = _('%(number)s left', number=0), _('Firecrawl - no checks left')
     elif level == 'low':
-        badge, title = f"{_number(data['remaining'])} left", f"Firecrawl - only {_number(data['remaining'])} checks left"
+        badge, title = _('%(number)s left', number=_number(data['remaining'])), _('Firecrawl - only %(number)s checks left', number=_number(data['remaining']))
     # From the flag in the settings file: known without asking, also when nothing was asked since the start
     warn = level != 'setup' and usage.running_out()
     if warn and not badge:
         left = data.get('remaining')
-        badge = f'{_number(left)} left' if left is not None else 'low'
-        title = f'Firecrawl - only {_number(left)} checks left' if left is not None else f'Firecrawl - fewer than {usage.WARN_BELOW} checks left'
+        badge = _('%(number)s left', number=_number(left)) if left is not None else _('low')
+        title = (_('Firecrawl - only %(number)s checks left', number=_number(left)) if left is not None
+                 else _('Firecrawl - fewer than %(number)s checks left', number=usage.WARN_BELOW))
     return {
         'label': 'Firecrawl',
         'title': title,
@@ -363,7 +379,7 @@ def fetcher_status_icon(fetcher_name):
     """The flame next to watches that use Firecrawl, in the watch list."""
     if fetcher_name != FETCHER_NAME:
         return None
-    return {'filename': FLAME_FILE, 'alt': 'Firecrawl', 'title': 'Fetched with Firecrawl', 'group': 'plugin'}
+    return {'filename': FLAME_FILE, 'alt': 'Firecrawl', 'title': _('Fetched with Firecrawl'), 'group': 'plugin'}
 
 
 @hookimpl
@@ -452,7 +468,7 @@ def switch_back(uuid):
     watch['fetch_backend'] = mine.get('was') or 'system'
     watch.commit()
     settings.save(datastore.datastore_path, switched=[entry for entry in switched if entry.get('uuid') != uuid])
-    flash('That watch has the fetch method it had before.')
+    flash(_('That watch has the fetch method it had before.'))
     return redirect(url_for(f'{PLUGIN_ID}.overview'))
 
 
@@ -470,19 +486,19 @@ def enable(uuid):
     try:
         validate_csrf(request.args.get('csrf_token'))
     except ValidationError:
-        flash('That "Enable Firecrawl" link was too old or not from this page, the watch was not changed. Please try it again.', 'error')
+        flash(_('That "Enable Firecrawl" link was too old or not from this page, the watch was not changed. Please try it again.'), 'error')
         return redirect(url_for('watchlist.index'))
     if not config.is_configured() or usage.level() == 'out':
         # The link is not offered then, this is an old page or a typed address
-        flash('Firecrawl has no key or no credits left, the watch was not changed.', 'error')
+        flash(_('Firecrawl has no key or no credits left, the watch was not changed.'), 'error')
         return redirect(url_for(f'{PLUGIN_ID}.overview'))
     if watch.get('fetch_backend') != FETCHER_NAME:
         watch['fetch_backend'] = FETCHER_NAME
         watch.commit()
     _queue(uuid)
     left = (usage.refresh(max_age=usage.REFRESH_AFTER_CHECK_SECONDS)['data'] or {}).get('remaining')
-    flash('Firecrawl is now the fetch method of this watch, it is being checked again.'
-          + (f' {_number(left)} Firecrawl fetch credits remaining.' if left is not None else ''))
+    flash(_('Firecrawl is now the fetch method of this watch, it is being checked again.')
+          + (' ' + _('%(number)s Firecrawl fetch credits remaining.', number=_number(left)) if left is not None else ''))
     return redirect(url_for('watchlist.index'))
 
 
@@ -512,8 +528,8 @@ def watch_list_error_actions(watch, datastore, last_error):
         return None
     from flask_wtf.csrf import generate_csrf
     return {
-        'label': 'Enable Firecrawl',
-        'title': 'Switch this watch to Firecrawl, for tough to fetch web-pages, and check it again',
+        'label': _('Enable Firecrawl'),
+        'title': _('Switch this watch to Firecrawl, for tough to fetch web-pages, and check it again'),
         'endpoint': f'{PLUGIN_ID}.enable',
         'endpoint_args': {'uuid': watch.get('uuid'), 'csrf_token': generate_csrf()},
         'icon': {'filename': FLAME_FILE, 'group': 'plugin', 'alt': 'Firecrawl'},

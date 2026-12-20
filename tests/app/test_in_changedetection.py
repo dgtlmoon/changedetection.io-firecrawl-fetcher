@@ -613,3 +613,38 @@ def test_the_stylesheet_is_one_built_file_linked_on_every_page(client, firecrawl
     loose = [sel for sel in selectors for part in sel.split(',')
              if not part.strip().startswith(('#firecrawl-fetcher', '.firecrawl-fetcher-')) and not re.fullmatch(r'[\d.%, ]+|from|to', part.strip())]
     assert not loose, loose[:5]
+
+
+def test_the_plugin_is_shown_in_the_language_of_the_page(client, firecrawl):
+    """The plugin ships its own translations (translations/de/...). In German its page, its messages and its icon in
+    the sidebar are German, with changedetection.io's own German around them; in English nothing changes."""
+    from changedetectionio_firecrawl_fetcher import i18n
+
+    english = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+    assert 'Checks per day' in english and 'For tough to fetch web-pages' in english and 'Prüfungen pro Tag' not in english
+
+    client.post(url_for('set_language', locale='de'), follow_redirects=True)
+    try:
+        html = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
+        assert '<html lang="de"' in html
+        page = html.split('id="firecrawl-fetcher"')[1]
+        # The templates, a sentence with markup in it, and what Python gives the page
+        assert 'Prüfungen pro Tag' in page and 'Checks per day' not in page
+        assert '<b>Firecrawl</b> als Abrufmethode wählen und speichern.' in page
+        assert re.search(r'Alle Firecrawl <img src="[^"]+" alt=""> Überwachungen anzeigen\.', page)
+        assert 'placeholder="Firecrawl entscheidet"' in page
+        # The date of a day is written as German writes it, and the plural is German
+        assert re.search(r'data-tip="(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d+\. \w+ \d{4}: 0 Prüfungen"', page)
+        # changedetection.io's own texts around the plugin's page are its own German, the plugin has no word for them
+        assert 'aria-label="Hauptnavigation"' in html
+        # The icon in the sidebar is on every page, also on those that are not the plugin's
+        watchlist = client.get(url_for('watchlist.index')).get_data(as_text=True)
+        assert 'title="Firecrawl - für schwer abrufbare Webseiten"' in watchlist and 'aria-label="Hauptnavigation"' in watchlist
+        # A message after a save
+        saved = client.post(url_for('firecrawl_fetcher.save_settings'), data={'country': 'Italien (IT)'}, follow_redirects=True).get_data(as_text=True)
+        assert 'Firecrawl wird nur von Überwachungen genutzt, die es als Abrufmethode haben.' in saved
+        assert 'Seiten werden abgerufen aus: Italien.' in saved
+    finally:
+        client.post(url_for('set_language', locale='en_GB'), follow_redirects=True)
+        client.post(url_for('firecrawl_fetcher.save_settings'), data={'use_product_data': 'y'}, follow_redirects=True)
+        i18n.reset()
