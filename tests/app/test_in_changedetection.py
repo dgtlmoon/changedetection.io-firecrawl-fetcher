@@ -102,6 +102,14 @@ def test_a_check_through_firecrawl(client, firecrawl):
     html = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
     assert 'id="fc-remaining">640<' in html and 'of 1,000' in html
     assert 'id="fc-checks-30">1<' in html
+    # Checks per day: a column for each of the 30 days, with a tip that is the whole date and how many. No title, that
+    # only shows after a wait
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc)
+    graph = html.split('class="fc-bars"')[1].split('class="fc-axis"')[0]
+    assert graph.count('class="fc-day') == 30 and 'title=' not in graph
+    assert f'data-tip="{today:%A}, {today.day} {today:%B} {today.year}: 1 check"' in graph
+    assert f'{today:%B} {today.year}: 0 checks"' in graph or today.day == 1
     # From the band at the top to the watch list, only the watches that use Firecrawl
     watches_url = url_for('watchlist.index', browser=FETCHER)
     assert watches_url.endswith('?browser=html_firecrawl') and f'id="fc-watches" href="{watches_url}">View all Firecrawl <img' in html
