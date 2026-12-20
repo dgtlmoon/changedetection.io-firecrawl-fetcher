@@ -33,8 +33,13 @@ def locale():
 def _catalog():
     language = locale()
     if language not in _catalogs:
-        from babel import support
-        _catalogs[language] = support.Translations.load(DIRECTORY, [language], DOMAIN) if language else support.NullTranslations()
+        if language:
+            from babel import support
+            _catalogs[language] = support.Translations.load(DIRECTORY, [language], DOMAIN)
+        else:
+            # No page, no language: nothing to read, and nothing of changedetection.io is needed for it
+            import gettext as no_language
+            _catalogs[language] = no_language.NullTranslations()
     return _catalogs[language]
 
 

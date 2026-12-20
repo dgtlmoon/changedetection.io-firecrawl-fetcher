@@ -55,7 +55,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       # requests, loguru and flask are from changedetection.io
-      - run: pip install . requests loguru flask pytest
+      # babel: the tests read the catalogs that are shipped
+      - run: pip install . requests loguru flask pytest babel
       - run: pytest -p no:cacheprovider tests/unit
 
   gateway:
