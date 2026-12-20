@@ -41,7 +41,8 @@ services:
     <div class="fc-card fc-wide fc-rise" style="--i: 4">
         <h3>Checks per day</h3>
         <div class="fc-bars">
-            {% for day in days %}<span class="{{ 'has' if day.checks }}" style="height: {{ day.height }}%; --n: {{ loop.index }}" title="{{ day.label }}: {{ day.checks }}"></span>{% endfor %}
+            {# A column for each day, as high as the graph: the tip shows for the whole column, also over a day with no bar #}
+            {% for day in days %}<span class="fc-day {{ 'has' if day.checks }}" tabindex="0" role="img" aria-label="{{ day.tip }}" data-tip="{{ day.tip }}" style="--n: {{ loop.index }}"><i style="height: {{ day.height }}%"></i></span>{% endfor %}
         </div>
         <div class="fc-axis"><span>{{ days[0].label }}</span><span>today</span></div>
     </div>

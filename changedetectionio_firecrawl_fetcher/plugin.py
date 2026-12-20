@@ -7,6 +7,7 @@ import time
 
 from changedetectionio.plugin_api import hookimpl
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_babel import ngettext
 
 from . import client, config, hosts, settings, usage
 
@@ -65,6 +66,20 @@ def _number(n):
 
 def _when(epoch):
     return time.strftime('%Y-%m-%d %H:%M', time.localtime(epoch)) if epoch else ''
+
+
+def _day(epoch, format):
+    """A day of the usage log (they are UTC days) as a date in the language of the page: 'full' is
+    "Sunday, 20 December 2026" or "Sonntag, 20. Dezember 2026", Babel knows how each language writes it."""
+    from datetime import datetime, timezone
+
+    from babel.dates import format_date
+    from flask_babel import get_locale
+    day = datetime.fromtimestamp(epoch, tz=timezone.utc).date()
+    try:
+        return format_date(day, format=format, locale=str(get_locale() or 'en_GB'))
+    except Exception:
+        return format_date(day, format=format, locale='en_GB')
 
 
 def _period_end(value):
@@ -275,7 +290,9 @@ def overview():
                         'checks': row['checks'], 'credits': row['credits'], 'last': _when(row['last'])})
     using = sum(1 for w in datastore.data['watching'].values() if _watch_uses_firecrawl(w)) if datastore else 0
     peak = max((d['checks'] for d in summary['per_day']), default=0) or 1
-    days = [{'label': time.strftime('%-d %b', time.gmtime(d['day'])), 'checks': d['checks'], 'height': round(d['checks'] / peak * 100)}
+    days = [{'label': _day(d['day'], 'd MMM'), 'checks': d['checks'], 'height': round(d['checks'] / peak * 100),
+             # What the tip over the bar says: the whole date in the language of the page, and how many
+             'tip': ngettext('%(day)s: %(num)s check', '%(day)s: %(num)s checks', d['checks'], day=_day(d['day'], 'full'))}
             for d in summary['per_day']]
     switched = []
     for entry in reversed(settings.load(datastore.datastore_path if datastore else None).get('switched') or []):
