@@ -284,6 +284,16 @@ pytest tests/unit tests/gateway          # against a fake Firecrawl, no key need
 
 CI also builds the gateway image and starts it from the example `docker-compose.yml`.
 
+## Styles
+
+The plugin's stylesheet is SCSS in `changedetectionio_firecrawl_fetcher/styles/scss`. It is built to
+`changedetectionio_firecrawl_fetcher/static/firecrawl-fetcher.css`, the file that is shipped and that changedetection.io
+serves and links on every page. After a change to the SCSS, build it and commit both:
+
+```bash
+cd changedetectionio_firecrawl_fetcher/styles && npm install && npm run build
+```
+
 ## Licence and names
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).

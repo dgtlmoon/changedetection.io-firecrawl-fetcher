@@ -1,0 +1,17 @@
+{
+  "name": "changedetection.io-firecrawl-fetcher-styles",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Builds the plugin's stylesheet, static/firecrawl-fetcher.css, from scss/",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "watch": "sass --watch scss/firecrawl-fetcher.scss ../static/firecrawl-fetcher.css --style=compressed --no-source-map",
+    "build": "sass scss/firecrawl-fetcher.scss ../static/firecrawl-fetcher.css --style=compressed --no-source-map"
+  },
+  "dependencies": {
+    "sass": "1.89.2"
+  }
+}

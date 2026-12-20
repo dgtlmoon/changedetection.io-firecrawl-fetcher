@@ -14,6 +14,8 @@ PLUGIN_ID = 'firecrawl_fetcher'
 # Fetcher names must start with 'html_', this is what is stored in a watch's 'fetch_backend'
 FETCHER_NAME = 'html_firecrawl'
 FLAME_FILE = 'firecrawl-flame.svg'
+# Built from styles/scss, see styles/package.json
+STYLES_FILE = 'firecrawl-fetcher.css'
 README_URL = 'https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher#readme'
 
 # Set at startup by changedetection.io (inject_datastore_into_plugins)
@@ -37,14 +39,11 @@ _FLAME_PATH = ('M166.862 90.7716C155.812 94.0514 147.483 101.471 141.383 109.53C
 _DOT = {'low': '#f5a524', 'out': '#e5484d', 'setup': '#8b8d98'}
 
 
-# Checks are running out: a red bubble with "!" that blinks, in the place of the dot. Its style comes with it, the
-# sidebar is drawn by changedetection.io
+# Checks are running out: a red bubble with "!" in the place of the dot. That it blinks is in the stylesheet
+# (styles/scss/_sidebar.scss)
 _WARN = ('<g class="firecrawl-fetcher-warn"><circle cx="20" cy="4" r="5.5" fill="#e5484d" stroke="none"/>'
          '<rect x="19.2" y="0.8" width="1.6" height="4.3" rx="0.8" fill="#fff" stroke="none"/>'
-         '<rect x="19.2" y="5.9" width="1.6" height="1.6" rx="0.8" fill="#fff" stroke="none"/></g>'
-         '<style>@keyframes firecrawl-fetcher-blink{0%,50%{opacity:1}75%{opacity:.12}100%{opacity:1}}'
-         '.firecrawl-fetcher-warn{animation:firecrawl-fetcher-blink 1.2s ease-in-out infinite}'
-         '@media (prefers-reduced-motion:reduce){.firecrawl-fetcher-warn{animation:none}}</style>')
+         '<rect x="19.2" y="5.9" width="1.6" height="1.6" rx="0.8" fill="#fff" stroke="none"/></g>')
 
 
 def sidebar_svg(level, warn=False):
@@ -360,6 +359,14 @@ def register_mcp_tools():
 @hookimpl
 def plugin_static_path():
     return os.path.join(os.path.dirname(__file__), 'static')
+
+
+@hookimpl
+def get_html_head_extras():
+    """The plugin's stylesheet, in the <head> of every page: its own pages, and the icon in the sidebar that is on all
+    of them. One file that the browser keeps, with the version in its address so a new release is fetched again."""
+    href = url_for('static_content', group='plugin', filename=STYLES_FILE, v=plugin_version() or None)
+    return f'<link rel="stylesheet" href="{href}">'
 
 
 @hookimpl

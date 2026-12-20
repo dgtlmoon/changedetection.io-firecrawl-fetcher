@@ -1,0 +1,7 @@
+// The plugin's stylesheet. Built to ../../static/firecrawl-fetcher.css, which is what is shipped and served:
+//
+//     cd changedetectionio_firecrawl_fetcher/styles && npm install && npm run build
+//
+// Commit the built file with the change, CI builds it again and fails when the two differ.
+@use "sidebar";
+@use "page";
