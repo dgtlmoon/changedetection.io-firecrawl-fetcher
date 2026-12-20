@@ -39,6 +39,8 @@ Settings, all environment variables:
     GATEWAY_MAX_CONCURRENT_PER_CLIENT   default 2
     GATEWAY_MAX_TIMEOUT_MS              longest scrape a client may ask for. Default 120000
     GATEWAY_MAX_WAIT_MS                 most waiting inside a page a client may ask for. Default 15000
+    GATEWAY_LOG_LEVEL                   what is written to the log: INFO (a line for each request and what was done),
+                                        WARNING (only what went wrong). Default INFO
 """
 import hashlib
 import hmac
@@ -50,7 +52,7 @@ import time
 import uuid
 from datetime import timedelta
 
-from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, url_for
 
 from . import policy
 from .store import Store, add_months, month_of, period_of, utcnow
@@ -69,6 +71,7 @@ DEFAULTS = {
     'GATEWAY_MAX_WAIT_MS': '15000',
     # How long a request waits for a free place before it is told to come back later
     'GATEWAY_QUEUE_SECONDS': '20',
+    'GATEWAY_LOG_LEVEL': 'INFO',
 }
 
 
@@ -116,6 +119,51 @@ def create_app(settings=None):
     store = Store(conf['FIRECRAWL_GATEWAY_DATABASE_URL'])
     app.store = store
 
+    # Nothing gave this logger somewhere to write: Python then only shows warnings, and not one line of what the
+    # gateway does was in `docker logs`. To stderr, as gunicorn's own lines
+    level = getattr(logging, str(conf['GATEWAY_LOG_LEVEL']).strip().upper(), None)
+    logger.setLevel(level if isinstance(level, int) else logging.INFO)
+    if not logger.handlers:
+        to_stderr = logging.StreamHandler()
+        to_stderr.setFormatter(logging.Formatter('[%(asctime)s] [%(levelname)s] %(message)s', '%Y-%m-%d %H:%M:%S %z'))
+        logger.addHandler(to_stderr)
+
+    @app.before_request
+    def _started():
+        g.started = time.monotonic()
+
+    def asked_from():
+        """The address the request came from: the first of X-Forwarded-For when a proxy is in front, as in the example
+        docker-compose.yml. Only for the log, nothing is decided by it."""
+        forwarded = (request.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+        return (forwarded or request.remote_addr or '-')[:64]
+
+    def for_the_log(url):
+        """The address of a page as it is written to the log: without a user and password in it, and not endless."""
+        from urllib.parse import urlsplit, urlunsplit
+        try:
+            parts = urlsplit(str(url))
+            if parts.username or parts.password:
+                parts = parts._replace(netloc=parts.netloc.rsplit('@', 1)[-1])
+            url = urlunsplit(parts)
+        except ValueError:
+            pass
+        return scrub(str(url))[:500]
+
+    @app.after_request
+    def _log_the_answer(response):
+        """What was answered, to whom and how long it took: for a scrape the second line, after the one that says what
+        was asked. Never the key. Not the health check, that is every 30 seconds."""
+        if request.path != '/healthz':
+            said = g.get('refused')
+            more = ''
+            if g.get('credits') is not None:
+                more = f", site answered {g.get('target_status')}, {g.get('credits')} credits"
+            logger.info('%s %s -> HTTP %s for %s from %s%s, %s ms%s', request.method, request.path, response.status_code,
+                        g.get('client') or 'nobody', asked_from(), more, int((time.monotonic() - g.get('started', time.monotonic())) * 1000),
+                        f': {scrub(said)}' if said else '')
+        return response
+
     places = threading.BoundedSemaphore(max_concurrent)
     lock = threading.Lock()
     # client name -> scrapes of that client that are with Firecrawl right now
@@ -139,6 +187,7 @@ def create_app(settings=None):
         return None
 
     def refuse(status, message, **more):
+        g.refused = message
         return jsonify({'success': False, 'error': message, **more}), status
 
     def refuse_out_of_credits(client, left, now):
@@ -158,6 +207,7 @@ def create_app(settings=None):
             answer['resets_at'] = resets_at
         if client['manage_url']:
             answer['manage_url'] = client['manage_url']
+        g.refused = answer.get('error')
         return jsonify(answer), 402
 
     def bearer():
@@ -169,6 +219,7 @@ def create_app(settings=None):
         name = keys.read_billing_key(bearer(), conf['GATEWAY_SIGNING_SECRET'])
         if not name:
             return None, refuse(401, 'Unauthorized: the key was not accepted')
+        g.client = name
         client = store.get_client(name)
         if client and client['disabled']:
             return None, refuse(403, 'This key was turned off')
@@ -220,6 +271,9 @@ def create_app(settings=None):
         if answer:
             return answer
         name = client['name']
+        asked = request.get_json(silent=True)
+        # The first line of a scrape in the log: who asks, from where, and for which page
+        logger.info('scrape asked by %s from %s: %s', name, asked_from(), for_the_log(asked.get('url')) if isinstance(asked, dict) else '-')
         try:
             body = policy.clean_scrape_body(request.get_json(silent=True), max_timeout_ms, max_wait_ms)
         except policy.Refused as e:
@@ -290,7 +344,8 @@ def create_app(settings=None):
                     again = seen_before(body.get('url'), name)
                 if again:
                     store.log_repeat_fetch(name, body.get('url'), again['seconds'], credits, again['same_client'])
-                logger.info('scrape for %s: %s credits, site answered %s, %s ms', name, credits, target_status, duration_ms)
+                # For the line that says what was answered
+                g.credits, g.target_status = credits, target_status
             else:
                 if isinstance(answer_json.get('error'), str):
                     answer_json['error'] = scrub(answer_json['error'])

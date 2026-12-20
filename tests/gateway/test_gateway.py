@@ -1,6 +1,7 @@
 """The gateway, with the fake as its Firecrawl and SQLite (or GATEWAY_TEST_DATABASE_URL, for MySQL) as its database."""
 import base64
 import os
+import re
 import threading
 
 import pytest
@@ -293,3 +294,31 @@ def test_a_client_can_be_turned_off(fake, tmp_path):
     # Deleting the row would bring the free checks back, turning it on again is a PUT
     assert add(http, 'blue-otter', 0)['disabled'] is False
     assert http.post('/v2/scrape', json=SCRAPE, headers=key_of('blue-otter')).status_code == 200
+
+
+def test_each_request_is_in_the_log(http, fake, caplog):
+    """`docker logs` of the gateway had nothing but the health check. A scrape is two lines: who asked, from where
+    and for which page, then what was answered, how long it took and what it cost. Never a key."""
+    import logging
+
+    add(http, 'blue-otter', 3)
+    caplog.set_level(logging.INFO, logger='firecrawl_gateway')
+    caplog.clear()
+    page = SCRAPE['url'].replace('://', '://someone:secret@', 1)
+    answer = http.post('/v2/scrape', json={**SCRAPE, 'url': page}, headers={**key_of('blue-otter'), 'X-Forwarded-For': '203.0.113.7, 10.0.0.1'})
+    assert answer.status_code == 200
+    asked, answered = [r.getMessage() for r in caplog.records if r.name == 'firecrawl_gateway']
+    assert asked == f"scrape asked by blue-otter from 203.0.113.7: {SCRAPE['url']}"
+    assert re.fullmatch(r'POST /v2/scrape -> HTTP 200 for blue-otter from 203\.0\.113\.7, site answered 200, 1 credits, \d+ ms', answered), answered
+
+    # Refused: why is in the line
+    caplog.clear()
+    assert http.post('/v2/scrape', json={'url': 'ftp://example.test/'}, headers=key_of('blue-otter')).status_code == 400
+    assert http.post('/v2/scrape', json=SCRAPE, headers={'Authorization': 'Bearer fc-nobody'}).status_code == 401
+    http.get('/healthz')
+    lines = [r.getMessage() for r in caplog.records if r.name == 'firecrawl_gateway']
+    assert any(re.fullmatch(r'POST /v2/scrape -> HTTP 400 for blue-otter from \S+, \d+ ms: "url" must be an http or https address', line) for line in lines), lines
+    assert any(re.fullmatch(r'POST /v2/scrape -> HTTP 401 for nobody from \S+, \d+ ms: Unauthorized: the key was not accepted', line) for line in lines), lines
+    assert not any('healthz' in line for line in lines)
+    everything = '\n'.join(r.getMessage() for r in caplog.records)
+    assert fake.key not in everything and key_of('blue-otter')['Authorization'][7:] not in everything and 'secret' not in everything
