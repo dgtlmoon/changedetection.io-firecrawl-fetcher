@@ -101,6 +101,12 @@ def test_a_check_through_firecrawl(client, firecrawl):
     html = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
     assert 'id="fc-remaining">640<' in html and 'of 1,000' in html
     assert 'id="fc-checks-30">1<' in html
+    # From the band at the top to the watch list, only the watches that use Firecrawl
+    watches_url = url_for('watchlist.index', browser=FETCHER)
+    assert watches_url.endswith('?browser=html_firecrawl') and f'id="fc-watches" href="{watches_url}">View all Firecrawl <img' in html
+    other = add_watch(client, backend='html_requests')
+    listed = client.get(watches_url).get_data(as_text=True)
+    assert f'id="{watch["uuid"]}"' in listed and f'id="{other["uuid"]}"' not in listed
     assert url_for('ui.ui_edit.edit_page', uuid=watch['uuid']) in html.split('id="fc-per-watch"')[1]
     assert firecrawl.key not in html
     # Connected: a dot that says so, not where to or with which key (the fake is not Firecrawl itself, so a gateway)
