@@ -24,7 +24,7 @@ setup(
     keywords='firecrawl, changedetection, website monitoring, 403 access denied, web scraping, '
              'price monitoring, restock alerts',
     classifiers=[
-        'Development Status :: 4 - Beta',
+        'Development Status :: 5 - Production/Stable',
         'Environment :: Web Environment',
         'Intended Audience :: End Users/Desktop',
         'Topic :: Internet :: WWW/HTTP :: Site Management',
