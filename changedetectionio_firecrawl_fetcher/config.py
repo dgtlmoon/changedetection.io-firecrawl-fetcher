@@ -14,7 +14,7 @@ ENV_VARS = (
     ('FIRECRAWL_API_KEY', 'Your Firecrawl API key (starts with fc-).', True),
     ('FIRECRAWL_API_URL', f'Where the Firecrawl API is. Default {DEFAULT_API_URL}. Change it for a self-hosted Firecrawl or a gateway.', False),
     ('FIRECRAWL_COUNTRY', 'Two letter country to fetch from, for example US or DE. Default: Firecrawl decides. '
-                          'A country set on the Firecrawl page comes first.', False),
+                          'A country chosen on the Firecrawl page comes first.', False),
     ('FIRECRAWL_PROXY', 'basic, enhanced or auto. Default: Firecrawl decides.', False),
     ('FIRECRAWL_WAIT_MS', 'Milliseconds to let the page settle before it is read. Default 2000.', False),
     ('FIRECRAWL_FALLBACK_STATUS_CODES', 'For example "403,429": a check that gets one of these from another fetcher is retried with Firecrawl. '

@@ -448,35 +448,37 @@ def test_a_gateway_install_can_enter_its_own_firecrawl_key(client, firecrawl, fi
         assert config.own_key() == ''
 
 
-def test_country_is_set_on_the_firecrawl_page(client, firecrawl, firecrawl_env):
+def test_country_is_chosen_on_the_firecrawl_page(client, firecrawl, firecrawl_env):
     from changedetectionio_firecrawl_fetcher import config
     watch = add_watch(client)
     save = lambda **data: client.post(url_for('firecrawl_fetcher.save_settings'), data=data, follow_redirects=True).get_data(as_text=True)  # noqa: E731
 
-    # Nothing set: Firecrawl decides
+    # A list of every country by name, nothing chosen: Firecrawl decides
+    assert len(plugin.countries()) == 249 and list(plugin.countries())[:2] == ['AF', 'AX']
+    assert not {'EU', 'UN', 'ZZ'} & set(plugin.countries())
     page = client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)
-    assert '<strong>Firecrawl country</strong>' in page and 'name="country" id="fc-country" value="" placeholder="Any"' in page
-    assert 'Empty: Firecrawl decides.' in page
+    assert '<strong>Firecrawl country</strong>' in page and '<select name="country" id="fc-country">' in page
+    assert '<option value="">Firecrawl decides</option>' in page and '<option value="IT" >Italy (IT)</option>' in page
     check(client, watch)
     assert 'location' not in firecrawl.requests[-1]['json']
 
-    answer = save(country=' it ')
-    assert 'Pages are fetched from IT.' in answer and 'name="country" id="fc-country" value="IT"' in answer
+    answer = save(country='IT')
+    assert 'Pages are fetched from Italy.' in answer and '<option value="IT" selected>Italy (IT)</option>' in answer
     check(client, watch)
     assert firecrawl.requests[-1]['json']['location'] == {'country': 'IT'}
     plugin.settings.reset()
     assert config.country() == 'IT', 'it was saved: still set after a restart'
 
-    # Not a country: nothing is saved, the other settings stay too
-    for wrong in ('Italy', 'I', '12', 'I<'):
-        assert 'The country must be two letters' in save(country=wrong, auto_when_blocked='y')
+    # Not in the list: nothing is saved, the other settings stay too
+    for wrong in ('Italy', 'EU', 'ZZ', 'I<'):
+        assert 'That country is not in the list' in save(country=wrong, auto_when_blocked='y')
         assert config.country() == 'IT' and not plugin.fallback_codes()
 
-    # The page comes before the environment variable, which is used when the page has none
+    # The page comes before the environment variable, which is used when nothing is chosen
     firecrawl_env.setenv('FIRECRAWL_COUNTRY', 'de')
     assert config.country() == 'IT'
     answer = save(country='')
-    assert config.country() == 'DE' and 'Pages are fetched from DE.' in answer
-    assert 'name="country" id="fc-country" value="" placeholder="DE"' in answer and 'Empty: FIRECRAWL_COUNTRY is used (DE).' in answer
+    assert config.country() == 'DE' and 'Pages are fetched from Germany.' in answer
+    assert '<option value="">Germany (FIRECRAWL_COUNTRY)</option>' in answer and 'selected' not in answer.split('id="fc-country"')[1].split('</select>')[0]
     firecrawl_env.delenv('FIRECRAWL_COUNTRY')
     assert config.country() is None

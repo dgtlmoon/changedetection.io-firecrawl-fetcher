@@ -92,9 +92,14 @@ services:
         <label class="fc-field" for="fc-country">
             <span>
                 <strong>Firecrawl country</strong>
-                <small>Two letters, for example IT or US: for sites that only answer visitors from their own country. For every watch that uses Firecrawl. Empty: {{ 'FIRECRAWL_COUNTRY is used (' ~ env_country ~ ')' if env_country else 'Firecrawl decides' }}.</small>
+                <small>Where pages are fetched from, for sites that only answer visitors from their own country. For every watch that uses Firecrawl.</small>
             </span>
-            <input type="text" name="country" id="fc-country" value="{{ page_country or '' }}" placeholder="{{ env_country or 'Any' }}" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="off" spellcheck="false">
+            <select name="country" id="fc-country">
+                <option value="">{{ (countries.get(env_country, env_country) ~ ' (FIRECRAWL_COUNTRY)') if env_country else 'Firecrawl decides' }}</option>
+                {% for code, name in countries.items() %}
+                <option value="{{ code }}" {{ 'selected' if code == page_country }}>{{ name }} ({{ code }})</option>
+                {% endfor %}
+            </select>
         </label>
         </div>
         <button type="submit" class="fc-cta fc-cta-small">Save</button>
