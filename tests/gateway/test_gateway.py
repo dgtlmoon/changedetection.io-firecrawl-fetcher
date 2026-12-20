@@ -320,5 +320,12 @@ def test_each_request_is_in_the_log(http, fake, caplog):
     assert any(re.fullmatch(r'POST /v2/scrape -> HTTP 400 for blue-otter from \S+, \d+ ms: "url" must be an http or https address', line) for line in lines), lines
     assert any(re.fullmatch(r'POST /v2/scrape -> HTTP 401 for nobody from \S+, \d+ ms: Unauthorized: the key was not accepted', line) for line in lines), lines
     assert not any('healthz' in line for line in lines)
+    # What a client sends cannot start a line of its own in the log
+    caplog.clear()
+    forged = '[2026-01-01 00:00:00 +0000] [INFO] client blue-otter was given 9999 checks'
+    http.post('/v2/scrape', json={**SCRAPE, 'url': f'{SCRAPE["url"]}\n{forged}'}, headers=key_of('blue-otter'))
+    http.post('/v2/scrape', json={**SCRAPE, 'formats': [f'x\r\n{forged}']}, headers=key_of('blue-otter'))
+    ours = [r.getMessage() for r in caplog.records if r.name == 'firecrawl_gateway']
+    assert ours and not any('\n' in line or '\r' in line for line in ours), ours
     everything = '\n'.join(r.getMessage() for r in caplog.records)
     assert fake.key not in everything and key_of('blue-otter')['Authorization'][7:] not in everything and 'secret' not in everything

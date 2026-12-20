@@ -132,11 +132,16 @@ def create_app(settings=None):
     def _started():
         g.started = time.monotonic()
 
+    def one_line(text, most=500):
+        """What a client sent, as it may be written to the log: a line break in it would be a line of the log that the
+        gateway never wrote."""
+        return ''.join(c if c.isprintable() else '?' for c in str(text))[:most]
+
     def asked_from():
         """The address the request came from: the first of X-Forwarded-For when a proxy is in front, as in the example
         docker-compose.yml. Only for the log, nothing is decided by it."""
         forwarded = (request.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
-        return (forwarded or request.remote_addr or '-')[:64]
+        return one_line(forwarded or request.remote_addr or '-', 64)
 
     def for_the_log(url):
         """The address of a page as it is written to the log: without a user and password in it, and not endless."""
@@ -148,7 +153,7 @@ def create_app(settings=None):
             url = urlunsplit(parts)
         except ValueError:
             pass
-        return scrub(str(url))[:500]
+        return one_line(scrub(str(url)))
 
     @app.after_request
     def _log_the_answer(response):
@@ -161,7 +166,7 @@ def create_app(settings=None):
                 more = f", site answered {g.get('target_status')}, {g.get('credits')} credits"
             logger.info('%s %s -> HTTP %s for %s from %s%s, %s ms%s', request.method, request.path, response.status_code,
                         g.get('client') or 'nobody', asked_from(), more, int((time.monotonic() - g.get('started', time.monotonic())) * 1000),
-                        f': {scrub(said)}' if said else '')
+                        f': {one_line(scrub(said))}' if said else '')
         return response
 
     places = threading.BoundedSemaphore(max_concurrent)
