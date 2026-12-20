@@ -375,6 +375,15 @@ def enable(uuid):
     watch = datastore.data['watching'].get(uuid) if datastore else None
     if not watch:
         abort(404)
+    # A link changes a watch here, so it carries the CSRF token of the session that the watch list was drawn for:
+    # a link on another site can not switch a watch (and spend credits) for somebody who is logged in
+    from flask_wtf.csrf import validate_csrf
+    from wtforms.validators import ValidationError
+    try:
+        validate_csrf(request.args.get('csrf_token'))
+    except ValidationError:
+        flash('That "Enable Firecrawl" link was too old or not from this page, the watch was not changed. Please try it again.', 'error')
+        return redirect(url_for('watchlist.index'))
     if not config.is_configured() or usage.level() == 'out':
         # The link is not offered then, this is an old page or a typed address
         flash('Firecrawl has no key or no credits left, the watch was not changed.', 'error')
@@ -406,17 +415,18 @@ _BLOCKED = re.compile(r'\b(403|429)\b')
 @hookimpl
 def watch_list_error_actions(watch, datastore, last_error):
     """Next to the error of a watch that a site blocked: a link to enable(), which switches that watch to Firecrawl
-    and checks it again.
+    and checks it again. The link has the CSRF token of this session, the hook only takes links and not forms.
     Needs a changedetection.io that has this hook, older ones never call it."""
     if not _BLOCKED.search(str(last_error or '')) or _watch_uses_firecrawl(watch):
         return None
     if not config.is_configured() or usage.level() == 'out':
         # Nothing to fetch with: the sidebar says why
         return None
+    from flask_wtf.csrf import generate_csrf
     return {
         'label': 'Enable Firecrawl',
         'title': 'Switch this watch to Firecrawl, for tough to fetch web-pages, and check it again',
         'endpoint': f'{PLUGIN_ID}.enable',
-        'endpoint_args': {'uuid': watch.get('uuid')},
+        'endpoint_args': {'uuid': watch.get('uuid'), 'csrf_token': generate_csrf()},
         'icon': {'filename': FLAME_FILE, 'group': 'plugin', 'alt': 'Firecrawl'},
     }
