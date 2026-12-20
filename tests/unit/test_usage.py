@@ -68,3 +68,34 @@ def test_old_lines_are_dropped(tmp_path):
     lines = open(os.path.join(path, usage.LOG_NAME)).read().splitlines()
     assert len(lines) == 1 and json.loads(lines[0])['w'] == 'watch-a'
     assert not os.path.exists(os.path.join(path, usage.LOG_NAME + '.tmp'))
+
+
+def test_running_out_is_a_flag_in_the_settings_file(firecrawl_env, fake, tmp_path, monkeypatch):
+    from changedetectionio_firecrawl_fetcher import settings
+    monkeypatch.setattr(usage, '_datastore_path', lambda: str(tmp_path))
+    file = tmp_path / settings.FILE_NAME
+    assert usage.running_out() is False
+
+    usage.refresh()
+    assert usage.running_out() is False and not file.exists(), '640 left: nothing to write'
+
+    fake.remaining = 299
+    usage.refresh()
+    assert usage.running_out() is True and json.loads(file.read_text())['running_out'] is True
+    written = file.stat().st_mtime_ns
+    usage.note_spent(1)
+    assert file.stat().st_mtime_ns == written, 'only written when it changes'
+
+    # Known without asking, also when nothing is remembered any more
+    usage.reset_remote()
+    settings.reset()
+    assert usage.running_out() is True
+
+    fake.remaining = 300
+    usage.refresh()
+    assert usage.running_out() is False and json.loads(file.read_text())['running_out'] is False
+    usage.note_out_of_checks()
+    assert usage.running_out() is True
+
+    firecrawl_env.delenv('FIRECRAWL_API_KEY')
+    assert usage.running_out() is False, 'no key: the icon says "set up" instead'

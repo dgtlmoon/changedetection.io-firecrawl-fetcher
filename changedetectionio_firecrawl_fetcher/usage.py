@@ -8,18 +8,26 @@ What this install spent, and on which watch: one line per check in {datastore}/f
     {"t": 1797600000, "w": "<watch uuid>", "c": 1, "s": 200}
 
 for the overview page. Only for showing, what is left is never worked out from it.
+
+And one flag in the settings file, 'running_out': fewer than WARN_BELOW checks are left. It is what the "!" on the
+sidebar icon goes by. Set and unset here whenever what is left is learned (after a Firecrawl fetch, on the Firecrawl
+page), so a page that only draws the sidebar asks nobody, also right after a restart.
 """
 import json
 import os
+import sys
 import threading
 import time
 
-from . import client, config
+from . import client, config, settings
 
 LOG_NAME = 'firecrawl_fetcher-usage.jsonl'
 KEEP_SECONDS = 62 * 86400
 # Below this share of the plan (or nothing left) the sidebar icon warns
 LOW_SHARE = 0.10
+# With fewer checks left than this the sidebar icon gets a blinking "!"
+WARN_BELOW = 300
+RUNNING_OUT = 'running_out'
 # How old the remembered answer may be before a check asks again
 REFRESH_AFTER_CHECK_SECONDS = 300
 
@@ -27,6 +35,33 @@ _lock = threading.Lock()
 # 'data' is client.credit_usage()'s dict, 'error' the message of the last failed try
 _remote = {'at': 0.0, 'data': None, 'error': None}
 _last_prune = 0.0
+
+
+def _datastore_path():
+    # Not imported: the plugin module needs changedetection.io, this one is also used without it
+    plugin = sys.modules.get(f'{__package__}.plugin')
+    return getattr(getattr(plugin, 'datastore', None), 'datastore_path', None)
+
+
+def _remember_running_out():
+    """What is left was just learned: set the flag in the settings file, or take it away. Written only when it changes."""
+    path = _datastore_path()
+    with _lock:
+        remaining = _remote['data']['remaining'] if _remote['data'] else None
+    if not path or remaining is None:
+        return
+    now = remaining < WARN_BELOW
+    if bool(settings.load(path).get(RUNNING_OUT)) != now:
+        try:
+            settings.save(path, **{RUNNING_OUT: now})
+        except OSError:
+            pass
+
+
+def running_out():
+    """Fewer than WARN_BELOW checks were left when it was last learned. From the settings file, which is held in memory:
+    nobody is asked."""
+    return config.is_configured() and bool(settings.load(_datastore_path()).get(RUNNING_OUT))
 
 
 def remote():
@@ -51,6 +86,7 @@ def refresh(max_age=0):
         _remote['error'] = error
         if data is not None:
             _remote['data'] = data
+    _remember_running_out()
     return remote()
 
 
@@ -59,6 +95,7 @@ def note_spent(credits):
     with _lock:
         if _remote['data'] and credits:
             _remote['data']['remaining'] = max(0, _remote['data']['remaining'] - credits)
+    _remember_running_out()
 
 
 def note_out_of_checks(manage_url=None):
@@ -70,6 +107,7 @@ def note_out_of_checks(manage_url=None):
         if manage_url:
             _remote['data']['manage_url'] = manage_url
         _remote['at'] = time.time()
+    _remember_running_out()
 
 
 def level():
