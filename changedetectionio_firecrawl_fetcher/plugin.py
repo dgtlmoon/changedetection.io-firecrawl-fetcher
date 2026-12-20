@@ -7,6 +7,7 @@ import time
 
 from changedetectionio.plugin_api import hookimpl
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_babel import ngettext
 
 from . import client, config, hosts, i18n, settings, usage
 from .i18n import _, ngettext
