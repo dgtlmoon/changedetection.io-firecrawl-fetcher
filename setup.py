@@ -8,7 +8,7 @@ setup(
     long_description=open('README.md', encoding='utf-8').read(),
     long_description_content_type='text/markdown',
     author='Leigh Morresi and the changedetection.io contributors',
-    url='https://changedetection.io/plugins',
+    url='https://changedetection.io/plugins/firecrawl',
     project_urls={
         'Source': 'https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher',
         'Issues': 'https://github.com/dgtlmoon/changedetection.io-firecrawl-fetcher/issues',
