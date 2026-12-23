@@ -513,7 +513,9 @@ def _queue(uuid):
         logger.warning(f'Firecrawl: watch {uuid} not queued for a recheck: {e}')
 
 
-_BLOCKED = re.compile(r'\b(403|429)\b')
+# What a refused watch has as its error. Some sites give a browser they do not like no status code at all: the connection
+# is broken off (Chrome's ERR_HTTP2_PROTOCOL_ERROR), or nothing ever arrives ("Browser did not finish navigating to..")
+_BLOCKED = re.compile(r'\b(403|429)\b|ERR_HTTP2_PROTOCOL_ERROR|Browser did not finish')
 
 
 @hookimpl
