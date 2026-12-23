@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 
 setup(
     name='changedetection.io-firecrawl-fetcher',
-    version='0.0.7',
+    version='0.0.8',
     description='Firecrawl fetcher for changedetection.io: for tough to fetch web-pages, with screenshots, '
                 'the Visual Selector and a usage overview',
     long_description=open('README.md', encoding='utf-8').read(),
