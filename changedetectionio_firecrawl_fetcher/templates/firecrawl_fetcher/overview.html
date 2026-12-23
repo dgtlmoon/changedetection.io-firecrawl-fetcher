@@ -91,6 +91,11 @@ services:
                 <small>{{ _('A refused check is tried again through Firecrawl. If that works, the watch stays on Firecrawl. Undo it in the list below.') }}</small>
             </span>
         </label>
+        {# Only shown while the switch above is on, see .fc-sub #}
+        <label class="fc-sub">
+            <input type="checkbox" name="add_to_group" value="y" {{ 'checked' if add_to_group }}>
+            <span><strong>{{ _('Also add to %(group)s group', group='<code>' ~ group_name ~ '</code>')|safe }}</strong></span>
+        </label>
         <label>
             <input type="checkbox" name="use_product_data" value="y" {{ 'checked' if use_product_data }}>
             <span>
