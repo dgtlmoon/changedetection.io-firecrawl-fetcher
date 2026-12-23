@@ -292,6 +292,21 @@ def test_a_blocked_watch_offers_firecrawl_as_its_fetch_method(client, firecrawl)
     assert plugin.watch_list_error_actions(watch, datastore, '403 (Access denied) received') is None, 'nothing more to offer once it is on Firecrawl'
 
 
+@pytest.mark.parametrize('error', [
+    'Page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://shop.example.test/item',
+    'Browser did not finish navigating to https://shop.example.test/item within 45s and no main-frame response was seen.',
+])
+def test_a_browser_that_was_cut_off_is_offered_firecrawl_too(client, firecrawl, error):
+    watch = add_watch(client, backend='html_requests')
+    watch['last_error'] = error
+    datastore = client.application.config['DATASTORE']
+    assert plugin.watch_list_error_actions(watch, datastore, error)['endpoint_args']['uuid'] == watch['uuid']
+    if has_hook('watch_list_error_actions'):
+        row = client.get(url_for('watchlist.index')).get_data(as_text=True)
+        assert f'href="/firecrawl/enable/{watch["uuid"]}?csrf_token=' in row and '>Enable Firecrawl</a>' in row
+    assert plugin.watch_list_error_actions(watch, datastore, 'net::ERR_NAME_NOT_RESOLVED at https://shop.example.test/item') is None
+
+
 def test_nothing_is_offered_without_checks_or_a_key(client, firecrawl, firecrawl_env):
     watch = add_watch(client, backend='html_requests')
     datastore = client.application.config['DATASTORE']

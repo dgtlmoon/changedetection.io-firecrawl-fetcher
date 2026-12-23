@@ -44,7 +44,8 @@ Some sites answer a monitor with "403 Access denied", a captcha or an empty page
 
 ### A blocked watch offers the switch
 
-When a watch is refused with a 403 or 429, its row in the watch list offers Firecrawl right there:
+When a watch is refused with a 403 or 429, or its browser is cut off without an answer (`ERR_HTTP2_PROTOCOL_ERROR`,
+"Browser did not finish navigating"), its row in the watch list offers Firecrawl right there:
 
 [![A watch with "403 (Access denied) received" offers "Enable Firecrawl" in the watch list](https://raw.githubusercontent.com/dgtlmoon/changedetection.io-firecrawl-fetcher/master/docs/blocked-watch.webp)](https://firecrawl.link/leigh)
 
