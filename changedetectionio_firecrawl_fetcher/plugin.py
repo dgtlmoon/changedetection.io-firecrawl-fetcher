@@ -14,6 +14,8 @@ from .i18n import _, ngettext
 PLUGIN_ID = 'firecrawl_fetcher'
 # Fetcher names must start with 'html_', this is what is stored in a watch's 'fetch_backend'
 FETCHER_NAME = 'html_firecrawl'
+# The group for watches that were switched automatically, see add_to_group()
+GROUP_NAME = 'Firecrawl'
 FLAME_FILE = 'firecrawl-flame.svg'
 # Built from styles/scss, see styles/package.json
 STYLES_FILE = 'firecrawl-fetcher.css'
@@ -172,6 +174,13 @@ def fallback_codes():
     return (from_env or {403}) if switch else set()
 
 
+def add_to_group():
+    """Is a watch that is switched automatically also put in the "Firecrawl" group? On for who switches the automatic
+    switch on from now on. Where that was already on before this setting existed, nothing changes until it is saved."""
+    saved = settings.load(datastore.datastore_path if datastore else None).get('add_to_group')
+    return not fallback_codes() if saved is None else bool(saved)
+
+
 def use_product_data():
     """The switch on the Firecrawl page: ask Firecrawl for its product data too, and use its price and stock for a
     restock watch whose page says neither itself. On until switched off."""
@@ -239,10 +248,13 @@ def save_settings():
         flash(_('That country is not in the list. Nothing was saved.'), 'error')
         return redirect(url_for(f'{PLUGIN_ID}.overview'))
     settings.save(datastore.datastore_path, auto_when_blocked=bool(request.form.get('auto_when_blocked')),
+                  add_to_group=bool(request.form.get('add_to_group')),
                   use_product_data=bool(request.form.get('use_product_data')), country=country or '')
     # Sentences of their own, each one whole for a translator
     said = [_('Firecrawl now takes over when a site answers 403, and a watch it gets the page for is switched to it.') if fallback_codes()
             else _('Firecrawl is only used by the watches that have it as their fetch method.')]
+    if fallback_codes() and add_to_group():
+        said.append(_('It is also added to the "%(group)s" group.', group=GROUP_NAME))
     if use_product_data():
         said.append(_('Its price is used when a page has none.'))
     if config.country():
@@ -325,7 +337,7 @@ def overview():
             if pattern:
                 always[pattern] += 1
     return render_template(f'{PLUGIN_ID}/overview.html', summary=summary, watches=watches, days=days, using=using, switched=switched,
-                           use_product_data=use_product_data(), always=always, hosts_file=hosts.FILE_NAME, **context)
+                           use_product_data=use_product_data(), add_to_group=add_to_group(), group_name=GROUP_NAME, always=always, hosts_file=hosts.FILE_NAME, **context)
 
 
 @hookimpl
@@ -431,6 +443,22 @@ _taking_over = {}
 SWITCHED_KEPT = 200
 
 
+def _put_in_group(watch):
+    """Add the watch to the "Firecrawl" group, which is made when there is none. Returns the group's uuid when the watch
+    was not in it yet, for switch_back(). Groups are not part of the plugin API: a change there only costs the group."""
+    from loguru import logger
+    try:
+        # Gives the group of that name when there is one already
+        group = datastore.tag_uuid_for_title(GROUP_NAME) or datastore.add_tag(GROUP_NAME)
+        if not group or group in (watch.get('tags') or []):
+            return None
+        watch['tags'] = [*(watch.get('tags') or []), group]
+        return group
+    except Exception as e:
+        logger.warning(f"Firecrawl: watch {watch.get('uuid')} not added to the group {GROUP_NAME}: {e}")
+        return None
+
+
 def took_over_done(uuid, got_the_page):
     """The Firecrawl fetch of a check is over. When it was taking over from a fetch method that a site refused and
     it got the page, the watch's own fetch method becomes Firecrawl: its next checks go straight there, without
@@ -446,9 +474,10 @@ def took_over_done(uuid, got_the_page):
         return False
     before = watch.get('fetch_backend')
     watch['fetch_backend'] = FETCHER_NAME
+    group = _put_in_group(watch) if add_to_group() else None
     watch.commit()
     switched = settings.load(datastore.datastore_path).get('switched') or []
-    switched.append({'uuid': uuid, 'at': int(time.time()), 'was': before or was['was'], 'status_code': was['status_code']})
+    switched.append({'uuid': uuid, 'at': int(time.time()), 'was': before or was['was'], 'status_code': was['status_code'], 'group': group})
     settings.save(datastore.datastore_path, switched=switched[-SWITCHED_KEPT:])
     from loguru import logger
     logger.info(f"Firecrawl: watch {uuid} was refused with {was['status_code']} and Firecrawl got the page, its fetch method is now Firecrawl")
@@ -457,7 +486,8 @@ def took_over_done(uuid, got_the_page):
 
 @blueprint.route('/switch-back/<string:uuid>', methods=['POST'])
 def switch_back(uuid):
-    """Undo for one watch that was switched automatically: back to the fetch method it had."""
+    """Undo for one watch that was switched automatically: back to the fetch method it had, and out of the group that
+    it was put in. A watch that was in that group before stays in it."""
     if not datastore:
         abort(503)
     switched = settings.load(datastore.datastore_path).get('switched') or []
@@ -466,6 +496,8 @@ def switch_back(uuid):
     if not mine or not watch:
         abort(404)
     watch['fetch_backend'] = mine.get('was') or 'system'
+    if mine.get('group') in (watch.get('tags') or []):
+        watch['tags'] = [tag for tag in watch['tags'] if tag != mine['group']]
     watch.commit()
     settings.save(datastore.datastore_path, switched=[entry for entry in switched if entry.get('uuid') != uuid])
     flash(_('That watch has the fetch method it had before.'))

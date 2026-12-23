@@ -64,6 +64,11 @@ msgid "Firecrawl is only used by the watches that have it as their fetch method.
 msgstr "Firecrawl wird nur von Überwachungen genutzt, die es als Abrufmethode haben."
 
 #: changedetectionio_firecrawl_fetcher/plugin.py
+#, python-format
+msgid "It is also added to the \"%(group)s\" group."
+msgstr "Sie wird auch zur Gruppe „%(group)s“ hinzugefügt."
+
+#: changedetectionio_firecrawl_fetcher/plugin.py
 msgid "Its price is used when a page has none."
 msgstr "Sein Preis wird verwendet, wenn eine Seite keinen hat."
 
@@ -392,6 +397,11 @@ msgid ""
 msgstr ""
 "Eine abgewiesene Prüfung wird über Firecrawl wiederholt. Klappt das, bleibt die Überwachung bei Firecrawl. In der "
 "Liste unten lässt sich das rückgängig machen."
+
+#: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
+#, python-format
+msgid "Also add to %(group)s group"
+msgstr "Auch zur Gruppe %(group)s hinzufügen"
 
 #: changedetectionio_firecrawl_fetcher/templates/firecrawl_fetcher/overview.html
 msgid "Use Firecrawl's price when the page has none"

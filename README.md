@@ -101,6 +101,11 @@ checks go straight there without being refused first. If Firecrawl is refused to
 Firecrawl page lists every watch that was switched this way, each with a "Switch back". With the switch off, only the
 watches that have Firecrawl as their fetch method use it.
 
+Under it, "Also add to `Firecrawl` group" puts every watch that is switched this way in a group named "Firecrawl", which
+is made when there is none, so they are easy to find in the watch list. "Switch back" takes the watch out of it again.
+It is on when you turn the switch on. Where the switch was already on before this option existed, it is off until you
+tick it.
+
 **To be implemented:** switching only after two or more 403s or 429s in a row, so that one refused check does not use
 a Firecrawl check. changedetection.io does not keep what its earlier fetches of a watch answered, so this first needs a
 fetch log in changedetection.io itself, as its own pull request there.

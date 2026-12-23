@@ -207,6 +207,9 @@
     .fc-switch input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; accent-color: #FA5D19; flex: none; }
     .fc-switch strong { display: block; font-size: 1rem; }
     .fc-switch small { display: block; margin-top: 4px; opacity: 0.7; line-height: 1.45; font-size: 0.82rem; }
+    /* Belongs to the switch above it: starts where that one's text starts, and is there only while that one is on */
+    .fc-switch label.fc-sub { padding-inline-start: 32px; }
+    .fc-switch label:has(input[name=auto_when_blocked]:not(:checked)) + .fc-sub { display: none; }
     /* A setting that is typed, with a list of what it can be: its name and the field on one line, what it is for under them. The field is as
        wide as a country's name, not as the panel. The text starts where the text of the switches starts */
     .fc-switch label.fc-field {

@@ -377,6 +377,51 @@ def test_a_refused_watch_is_switched_to_firecrawl_once_firecrawl_got_the_page(cl
     assert not (plugin.settings.load(datastore.datastore_path).get('switched') or [])
 
 
+def test_a_switched_watch_is_also_put_in_the_firecrawl_group(client, firecrawl, firecrawl_env):
+    datastore = client.application.config['DATASTORE']
+    overview = lambda: client.get(url_for('firecrawl_fetcher.overview')).get_data(as_text=True)  # noqa: E731
+    save = lambda **data: client.post(url_for('firecrawl_fetcher.save_settings'), data=data, follow_redirects=True).get_data(as_text=True)  # noqa: E731
+    ticked = 'name="add_to_group" value="y" checked>'
+
+    def refused_watch():
+        watch = add_watch(client, backend='html_requests')
+        watch['url'] = f'{firecrawl.url}/blocked/page'
+        return watch
+
+    assert ticked in overview() and 'Also add to <code>Firecrawl</code> group' in overview(), 'ticked for who switches it on now'
+    plugin.settings.save(datastore.datastore_path, auto_when_blocked=True)
+    assert ticked not in overview(), 'the switch was on before there was this option: nothing changes by itself'
+
+    # Not ticked: switched, in no group
+    assert 'It is also added to' not in save(auto_when_blocked='y')
+    watch = refused_watch()
+    check(client, watch)
+    assert watch['fetch_backend'] == FETCHER and not watch['tags'] and not datastore.tag_uuid_for_title('Firecrawl')
+
+    # Ticked: the group is made, and the watch keeps the groups it had
+    assert 'It is also added to the &#34;Firecrawl&#34; group.' in save(auto_when_blocked='y', add_to_group='y') and ticked in overview()
+    mine = datastore.add_tag('Mine')
+    watch = refused_watch()
+    watch['tags'] = [mine]
+    firecrawl.target_status = 403
+    check(client, watch)
+    assert watch['tags'] == [mine] and not datastore.tag_uuid_for_title('Firecrawl'), 'Firecrawl did not get the page, nothing was switched'
+    firecrawl.target_status = 200
+    check(client, watch)
+    group = datastore.tag_uuid_for_title('Firecrawl')
+    assert group and watch['tags'] == [mine, group]
+
+    # The same group for the next one. That one was in it already, so switching it back leaves it there
+    other = refused_watch()
+    other['tags'] = [group]
+    check(client, other)
+    assert other['fetch_backend'] == FETCHER and other['tags'] == [group]
+    assert [tag['title'] for tag in datastore.data['settings']['application']['tags'].values()].count('Firecrawl') == 1
+    for each in (watch, other):
+        client.post(url_for('firecrawl_fetcher.switch_back', uuid=each['uuid']))
+    assert watch['tags'] == [mine] and other['tags'] == [group]
+
+
 def test_a_site_in_the_hosts_file_goes_through_firecrawl(client, firecrawl):
     import os
     from urllib.parse import urlsplit
